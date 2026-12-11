@@ -1,10 +1,28 @@
 """Bouwstenen per tab: stapkaart, P[t] en de checks."""
+import os
+
 import numpy as np
 import streamlit as st
 
 from model.common import Check, nl
 from ui.charts import H_GROOT, TIJD, lijn, toon
 from ui.kaarten import BRON_LINKS
+
+
+
+def _show_checks() -> bool:
+    """Checks alleen tonen als show_checks aan staat: in .streamlit/secrets.toml (lokaal, niet in de repo) of als
+    omgevingsvariabele SHOW_CHECKS. Niet gezet betekent uit, zodat de online versie zonder checks draait."""
+    try:
+        waarde = st.secrets.get("show_checks")
+    except Exception:  # geen secrets.toml
+        waarde = None
+    if waarde is None:
+        waarde = os.environ.get("SHOW_CHECKS", "false")
+    return str(waarde).strip().lower() in ("1", "true", "ja", "yes", "on")
+
+
+SHOW_CHECKS = _show_checks()
 
 # Bronnen per stap van de tab die nu wordt opgebouwd: kop() maakt de lijst leeg, stap() vult hem en de uitklaplijst
 # onderaan de tab (Vaste waarden, aannames en bronnen) toont hem.
@@ -69,9 +87,9 @@ def rekenregels(reken: list[str] | None) -> str:
 
 def p_en_checks(P, kleur: str, checks: list[Check], naam: str = "Profiel over de dag", fig=None,
                 reken: list[str] | None = None, eenheid: str = "kW", dec: int = 0) -> None:
-    """Profiel over de dag en de checks, bovenaan de tab."""
+    """Profiel over de dag en (als SHOW_CHECKS aan staat) de checks, bovenaan de tab."""
     with _vak("profiel"):
-        links, rechts = st.columns([1.7, 1])
+        links, rechts = st.columns([1.7, 1]) if SHOW_CHECKS else (st.container(), None)
         i_max, i_min = int(np.argmax(P)), int(np.argmin(P))
         with links, st.container(border=True):
             kern = (f"constant <b>{nl(P[0], dec)} {eenheid}</b>" if np.ptp(P) < 1e-9 else
@@ -82,9 +100,10 @@ def p_en_checks(P, kleur: str, checks: list[Check], naam: str = "Profiel over de
             toon(fig if fig is not None else lijn({"profiel": P}, [kleur], eenheid, H_GROOT, fmt=",.1f", vlak=True))
             if reken:
                 st.markdown(rekenregels(reken), unsafe_allow_html=True)
-        with rechts, st.container(border=True):
-            st.markdown("**Checks**")
-            checktabel(checks)
+        if rechts is not None:
+            with rechts, st.container(border=True):
+                st.markdown("**Checks**")
+                checktabel(checks)
 
 
 def met_links(bron: str) -> str:
