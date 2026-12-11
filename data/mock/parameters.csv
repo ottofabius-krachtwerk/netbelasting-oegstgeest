@@ -6,8 +6,9 @@ e_netto_tussenwoning,1,data,Netto verbruik per woning: tussenwoning,1830,kWh per
 e_netto_appartement,1,data,Netto verbruik per woning: appartement,1430,kWh per woning per jaar (levering min teruglevering),0,20000,10,mock,"Klimaatmonitor (netto levering per woningtype, gemeente, 2025)"
 koken_e_dag,2,data,Kookenergie per huishouden,0.55,"kWh per huishouden per werkdag (200 kWh per jaar ÷ 365, elektrisch koken)",0,5,0.05,bron,"ECN-notitie ECN-N--14-024 (ECN voor RVO, 2014): 211 kWh per jaar; Milieu Centraal: inductie 175 kWh per jaar; afgerond 200 kWh per jaar"
 gas_tapwater_koken_m3,3,aanname,Gas voor tapwater en koken,100,m³ per woning per jaar,0,500,5,aanname,Gemiddelde per huishouden (projectaanname)
-calorische_waarde,3,aanname,Calorische waarde aardgas,9.77,kWh per m³,8,11,0.01,mock,
-ketelrendement,3,aanname,Ketelrendement,1,"fractie: 1 = alle gasenergie wordt warmte",0.5,1.1,0.01,aanname,Projectaanname: ketelrendement 1
+calorische_waarde,3,data,Calorische waarde aardgas (onderwaarde),8.79,kWh per m³,8,11,0.01,bron,"CBS: 1 m³ aardgas (Groningen-equivalent) = 31,65 MJ onderwaarde = 8,79 kWh; zelfde basis als de gascijfers in TJ (Klimaatmonitor, opdrachtgever)"
+ketelrendement,3,aanname,Ketelrendement,1,"fractie op onderwaarde: 1 = alle gasenergie wordt warmte",0.5,1.1,0.01,aanname,"Projectaanname: ketelrendement 1 op onderwaarde (HR-ketel haalt ongeveer 100 %)"
+nw_aandeel_rv,3,aanname,Aandeel ruimteverwarming in gas niet-woningen,90,"% van het gas; de rest is tapwater, koken en proces",0,100,5,aanname,"Projectaanname (nog te onderbouwen, bijvoorbeeld lager voor industrie)"
 t_ref,3,aanname,Buitentemperatuur op de referentiedag,-10,"°C, constant over de dag",-25,15,0.5,aanname,Projectaanname: koude winterdag -10 °C
 t_stookgrens,3,aanname,Stookgrens,18,°C daggemiddelde; daarboven geen warmtevraag,10,20,0.5,mock,
 gd_jaar,3,data,Graaddagen per jaar,2503,"graaddagen, basis 18 °C",1000,4000,1,bron,"KNMI station 215, 2025, basis 18 °C, ongewogen"
@@ -26,7 +27,7 @@ cop_min_zlt,3,aanname,Controle: COP ZLT minimaal,3.0,kWh warmte per kWh stroom,1
 cop_max_zlt,3,aanname,Controle: COP ZLT maximaal,6.0,kWh warmte per kWh stroom,1,10,0.1,mock,
 cop_min_bron,3,aanname,Controle: COP bronwarmtepomp minimaal,3.0,kWh warmte per kWh stroom,1,10,0.1,mock,
 cop_max_bron,3,aanname,Controle: COP bronwarmtepomp maximaal,10.0,kWh warmte per kWh stroom,3,25,0.5,mock,
-ev_e_dag,4,data,Laadenergie per auto,8,"kWh per auto per werkdag, alleen laden in de buurt (thuis en publiek)",0,30,0.5,mock,
+ev_e_dag,4,data,Laadenergie per auto,8,"kWh per auto per dag",0,30,0.5,mock,
 log_e_dag_bestel,5,aanname,Laadenergie per e-bestelbus,40,kWh per voertuig per dag,0,300,1,placeholder,
 log_e_dag_truck,5,aanname,Laadenergie per e-truck,150,kWh per voertuig per dag,0,1000,5,placeholder,
 buurten_gemeente,6,data,Buurten in de gemeente,15,"aantal; verbruik per bedrijfstak gelijk verdeeld over de buurten",1,200,1,bron,"CBS wijk- en buurtkaart 2025 (PDOK), Oegstgeest"

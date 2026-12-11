@@ -5,12 +5,15 @@ import streamlit as st
 from model import k1_basis, k2_koken, k3_warmtepomp, k4_laden_auto, k5_logistiek, k6_mkb, k7_zon, k8_batterij, stapeling
 from model.data import DATA, EV_SCENARIOS, LOG_TYPEN, WARMTEOPLOSSINGEN, WONINGTYPEN, DataFout, laad
 from ui import invoer, tabs
-from ui.stappen import COMPACT
 from ui.kaarten import ROOD, VOLGORDE, kaartnaam, kleur
 
 st.set_page_config(page_title="Netbelasting Oegstgeest", layout="wide")
 st.markdown("<style>.block-container{padding-top:2.2rem;padding-bottom:1rem}"
-            "[data-testid='stMetricValue']{font-size:1.4rem}</style>", unsafe_allow_html=True)
+            "[data-testid='stMetricValue']{font-size:1.4rem}"
+            # tabel in de uitklaplijst Vaste waarden, aannames en bronnen (ui/tabs.py)
+            ".vast{width:100%;border-collapse:collapse;font-size:.76rem;color:#52514e}"
+            ".vast td{border-bottom:1px solid #e1e0d9;padding:3px 6px;vertical-align:top}"
+            ".vast .r{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}</style>", unsafe_allow_html=True)
 
 
 
@@ -31,7 +34,7 @@ def _stempel(bron: str) -> float:
 
 # Sidebar: databron en buurt gelden voor alle tabs; de rest staat in de groep van de tab waar het bij hoort
 with st.sidebar:
-    echt = True if COMPACT else st.toggle("Echte data", value=False)  # klantversie: altijd echte data
+    echt = st.toggle("Echte data", value=True)
     bron = "real" if echt else "mock"
     try:
         data = _laad(bron, _stempel(bron))
@@ -46,15 +49,11 @@ with st.sidebar:
                     help="Zet de invoer in de zijbalk op de standaardwaarden van dat jaar; eigen wijzigingen vervallen bij "
                          "een jaarwissel. De warmteoplossing wisselt niet mee. Waarden voor 2035 en 2050 zijn voorlopige "
                          "aannames.")
-    if not COMPACT:
-        st.caption("Bij het kiezen van een jaar worden de huidige instellingen in de zijbalk overschreven door de "
+    st.caption("Bij het kiezen van een jaar worden de huidige instellingen in de zijbalk overschreven door de "
                    "standaardwaarden van dat jaar (de warmteoplossing blijft staan).")
     b = data.buurten.loc[code].copy()
     buurt = b["buurt_naam"]
-    if COMPACT:
-        st.caption(f"Invoer per buurt geldt voor {buurt}. Uitleg staat bij het vraagteken.")
-    # compact: korte labels zonder buurtnaam (die staat bovenaan)
-    bij = "" if COMPACT else f" ({buurt})"
+    bij = f" ({buurt})"
     keuzes = {}
     # Streamlit wist de waarde van een veld dat even niet getoond wordt (andere warmteoplossing, andere buurt). Daarom
     # bewaren we elke waarde ook zelf; een veld start met de bewaarde waarde en verborgen velden rekenen ermee door.
@@ -78,12 +77,8 @@ with st.sidebar:
         """Eén invoerveld; per-buurt-velden hebben de buurtnaam in het label en een eigen sleutel per buurt.
         De standaardwaarde hangt af van het zichtjaar; het jaar zit in de sleutel, dus een jaarwissel geeft een
         vers veld met de standaardwaarde van dat jaar (Streamlit wist de status van velden die niet meer getoond worden)."""
-        if COMPACT:  # kort label; eenheid en uitleg in de help
-            label = f"{v.label} ({invoer.eenheid_kort(v)})" if invoer.eenheid_kort(v) else v.label
-            uitleg = f"{v.eenheid[:1].upper()}{v.eenheid[1:]}." + (f" {v.uitleg}" if v.uitleg else "")
-        else:
-            label = f"{v.label} {buurt} ({v.eenheid})" if per_buurt else f"{v.label} ({v.eenheid})"
-            uitleg = v.uitleg
+        label = f"{v.label} {buurt} ({v.eenheid})" if per_buurt else f"{v.label} ({v.eenheid})"
+        uitleg = v.uitleg
         start = invoer.standaard(naam, v, jaar) if standaard is None else standaard
         sleutel = _sleutel(naam, per_buurt)
         return _onthoud(sleutel, st.number_input(label, float(v.min), float(v.max), float(bewaard.get(sleutel, start)),
@@ -97,7 +92,7 @@ with st.sidebar:
         if kaart == 3:
             b["warmteoplossing"] = _keuze(st.selectbox, f"Warmteoplossing{bij}", WARMTEOPLOSSINGEN,
                                           invoer.WARMTEOPLOSSING, f"{bron}:warmteoplossing:{code}")
-            for naam in ("extra_nieuwbouw", "wp_aandeel_huidig", "isolatie_reductie"):
+            for naam in ("stadswarmte_pct", "extra_nieuwbouw", "wp_aandeel_huidig", "isolatie_reductie"):
                 b[naam] = _veld(naam, invoer.PER_BUURT[naam], per_buurt=True)
             wo = b["warmteoplossing"]
             keuzes["mt_opwek"] = _keuze(st.radio, f"Warmteproductie MT-net 70 °C{bij}", k3_warmtepomp.MT_OPWEK,
@@ -116,7 +111,6 @@ with st.sidebar:
             b["pomp_kw_buurt"] = bewaard.get(sleutel, invoer.ALGEMEEN["pomp_w_woning"].standaard * b["woningen"] / 1000)
             if net and keuzes["pomp_invoer"] == "totaal buurt":
                 b["pomp_kw_buurt"] = _onthoud(sleutel, st.number_input(
-                    "Totaal pompvermogen warmtenet (kW, constant)" if COMPACT else
                     f"Totaal pompvermogen warmtenet {buurt} (kW, constant)", 0.0, 5000.0, float(b["pomp_kw_buurt"]), 5.0,
                     key=sleutel))
         elif kaart == 4:  # prognose: totaal aantal EV's in de buurt, één scenario voor alle buurten
@@ -145,6 +139,10 @@ with st.sidebar:
             return b["warmteoplossing"] == "ZLT"
         if naam == "mt_gas_pct":
             return b["warmteoplossing"] == "MT" and keuzes["mt_opwek"] in k3_warmtepomp.MT_COP
+        if naam == "netverlies_mt_gj":
+            return b["warmteoplossing"] == "MT" and keuzes["mt_opwek"] in k3_warmtepomp.MT_COP
+        if naam == "netverlies_zlt_gj":
+            return b["warmteoplossing"] == "ZLT" and keuzes["zlt_bron"] in k3_warmtepomp.ZLT_T_BRON
         if naam == "pomp_w_woning":
             return b["warmteoplossing"] in ("ZLT", "MT") and keuzes["pomp_invoer"] == "per woning"
         return True
@@ -186,6 +184,8 @@ kop = f"#### Netbelasting · {b['buurt_naam']} · {['ma', 'di', 'wo', 'do', 'vr'
 st.markdown(kop + ("  :gray-badge[mockdata]" if bron == "mock" else ""))
 
 # Tabkeuze met rerun: de zijbalk opent de groep van de gekozen tab, en alleen die tab wordt opgebouwd
+# warmteoplossing: pas vanaf JAAR_WARMTEOPLOSSING in de stapeling; nieuwbouw (eigen warmtepomp) telt altijd
+warmte_telt = jaar >= invoer.JAAR_WARMTEOPLOSSING
 t = dict(zip(TABLABEL, st.tabs(list(TABLABEL.values()), key="tabkeuze", on_change="rerun")))
 r3 = k3_warmtepomp.bereken(b, p, dag, prof, pomp_invoer=keuzes["pomp_invoer"], mt_opwek=keuzes["mt_opwek"],
                             zlt_bron=keuzes["zlt_bron"])
@@ -199,7 +199,7 @@ r6 = k6_mkb.bereken(p, dag, data.bedrijfstakken)
 
 if t[3].open:
     with t[3]:
-        tabs.kaart3(r3, varianten, p, _status, b["isolatie_reductie"])
+        tabs.kaart3(r3, varianten, p, _status, b["isolatie_reductie"], warmte_telt, jaar)
 if t[4].open:
     with t[4]:
         tabs.kaart4(r4, p, _status, keuzes["ev_scenario"], jaar)
@@ -223,12 +223,14 @@ r8 = k8_batterij.bereken(b, p, dag, r1.P / r1.N, r7.per_kwp, bat_modus)
 # Stapeling van alle tabs, in tabvolgorde
 alle = {1: r1, 2: r2, 3: r3, 4: r4, 5: r5, 6: r6, 7: r7, 8: r8}
 IN_STAPEL = {k: alle[k] for k in VOLGORDE if k in alle}
-P_kaart = {kaartnaam(k): (r.P_tot if k == 6 else r.P) for k, r in IN_STAPEL.items()}
+P3_nw = r3.P_nw if warmte_telt else 0 * r3.P_nw
+P3_won = r3.P - r3.P_nw - (0 if warmte_telt else r3.P_bestaand)  # woningen, inclusief nieuwbouw
+P_kaart = {kaartnaam(k): (r.P_tot if k == 6 else P3_won + P3_nw if k == 3 else r.P) for k, r in IN_STAPEL.items()}
 e_kaart = {kaartnaam(k): (float((r.sectoren["teken"] * r.sectoren["E"]).sum()) if k == 6 else
                           float(r.N * r.v.sum() / 4) if k == 8 else
                           r.e_dag if k == 1 else
                           sum(kl.N * kl.E for kl in r.klassen.values()) if k == 5 else
-                          r.N * r.E + r.N_nieuw * r.E_nieuw if k == 3 else
+                          r.N_nieuw * r.E_nieuw + (r.N * r.E + r.nw_E if warmte_telt else 0) if k == 3 else
                           (-1 if k == 7 else 1) * r.N * r.E) for k, r in IN_STAPEL.items()}
 rs = stapeling.bereken(P_kaart, e_kaart, sigma=r4.sigma)  # spreiding: alleen laden personenauto's
 if t[8].open:
@@ -236,4 +238,9 @@ if t[8].open:
         tabs.kaart8(r8, p, _status)
 if t[9].open:
     with t[9]:
-        tabs.stapeling(rs, [kleur(k) for k in IN_STAPEL])
+        # profiel van de buurt: warmteoplossing apart voor woningen en niet-woningen
+        tabs.stapeling(rs, [kleur(k) for k in IN_STAPEL],
+                       splits={kaartnaam(3): {"woningen": P3_won, "niet-woningen": P3_nw}},
+                       noot=None if warmte_telt else
+                       f"In {jaar} telt de warmteoplossing niet mee (alleen in {invoer.JAAR_WARMTEOPLOSSING}); "
+                       f"tab {kaartnaam(3)[0]} bevat dan alleen eventuele nieuwbouwwoningen met een eigen warmtepomp.")

@@ -18,3 +18,4 @@ prijs,bron,"EPEX day-ahead NL per kwartier, gemiddelde van de 5 koudste werkdage
 koken,aanname,"RAMP-kookprofielen NL (Lombardi en Pickering, Zenodo 6579421, 2022): winterwerkdagen, UTC naar CET, middagpiek verlaagd tot 12,5 % van de dag (aanname)"
 logistiek_bestel_slim,aanname,Vlak van 22:00 tot 06:00
 logistiek_truck_slim,aanname,Vlak van 22:00 tot 06:00
+niet_woningen,mock,"Mock: gas en aantal gebouwen niet-woningen"

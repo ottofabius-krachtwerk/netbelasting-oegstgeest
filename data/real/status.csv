@@ -15,3 +15,4 @@ logistiek_bestel,placeholder,Schetsprofiel (mock): piek rond 21:00 en klein dal 
 logistiek_truck,placeholder,Schetsprofiel (mock): piek rond 22:30 en overdag bijladen; nog te vervangen door een bron
 logistiek_bestel_slim,aanname,Vlak van 22:00 tot 06:00
 logistiek_truck_slim,aanname,Vlak van 22:00 tot 06:00
+niet_woningen,bron,"Bewerkte data per buurt 1-1-2025 (data/bron/bewerkte_data_per_buurt_1-1-2025.xlsx): gasverbruik niet-woningen per buurt, verdeling van 32 TJ publiek en 51 TJ commercieel (opdrachtgever, 2025, niet geverifieerd) naar m² BVO per gebouwtype. Aantal gebouwen: bebouwingsbestand gemeente"

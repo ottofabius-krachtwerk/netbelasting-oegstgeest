@@ -30,8 +30,18 @@ ALGEMEEN = {
     "t_net_zlt": Veld(3, "Temperatuur ZLT-warmtenet", "°C watertemperatuur van het net", 25, 5, 45, 1,
                       "Projectaanname: bron levert 25 °C"),
     "mt_gas_pct": Veld(3, "Piek- en backupvoorziening (gas)", "% van de piekvraag warmte van het MT-net", 0, 0, 100, 5),
-    "pomp_w_woning": Veld(3, "Pompvermogen warmtenet", "W per aangesloten woning; constant", 100, 0, 500, 5,
-                         "Voorlopige aanname van 100 W; wordt nog geverifieerd (bron open)"),
+    "pomp_w_woning": Veld(3, "Pompvermogen warmtenet", "W per aansluiting (woning of gebouw); constant", 50, 0, 500, 5,
+                         "50 W per woning, gelijktijdigheid 1,0 (simulatiesheet gemeente Oegstgeest); hetzelfde "
+                         "vermogen per aangesloten niet-woning (aanname)"),
+    # leidingverlies in het warmtenet in de buurt: vaste hoeveelheid warmte per aansluiting, los van de warmtevraag
+    "netverlies_mt_gj": Veld(3, "Netverlies MT-warmtenet", "GJ warmte per aansluiting (woning of gebouw) per jaar; vast, "
+                             "los van de warmtevraag", 10.5, 0, 30, 0.5,
+                             "PBL Startanalyse 2025, Tabel 36: MT/HT-net 70/40 °C, 10,5 GJ per aansluiting. Alleen bij "
+                             "een collectieve warmtepomp in de buurt"),
+    "netverlies_zlt_gj": Veld(3, "Netverlies ZLT-warmtenet", "GJ warmte per aansluiting (woning of gebouw) per jaar; vast, "
+                              "los van de warmtevraag", 0, 0, 10, 0.1,
+                              "PBL Startanalyse 2025, Tabel 36: ZLT-net 15/9 °C, 0 GJ per aansluiting. Alleen bij een "
+                              "bron in de buurt"),
     "publiek_aandeel": Veld(4, "Aandeel publiek laden", "% van de laadenergie in de buurt; de rest laadt thuis",
                             40, 0, 100, 5, "Standaard 40 % is een aanname (bron open)"),
     "slim_thuis": Veld(4, "Aandeel slim laden thuis", "% van de laadenergie thuis", 0, 0, 100, 5),
@@ -58,15 +68,20 @@ PER_BUURT = {
                             "Warmtevraag per woning: beste inschatting voor netbewuste nieuwbouw, nog te onderbouwen"),
     "wp_aandeel_huidig": Veld(3, "Woningen met nu al een warmtepomp",
                               "% van alle woningen; die gaan niet nog eens over", 0, 0, 100, 1),
+    "stadswarmte_pct": Veld(3, "Woningen met stadswarmte", "% van alle woningen; die blijven op stadswarmte", 0, 0, 100, 1,
+                            "Het profiel van de bestaande woningen gaat × (100 % − dit aandeel)"),
     "isolatie_reductie": Veld(3, "Isolatie", "% minder warmtevraag per woning dan nu", 0, 0, 80, 1),
     "zon_benutting_woningen_pct": Veld(7, "Extra zon woningen", "% van de resterende dakpotentie op woningen", 0, 0, 50, 1),
     "zon_benutting_overig_pct": Veld(7, "Extra zon niet-woningen", "% van de resterende dakpotentie op niet-woningen "
                                      "(overige daken)", 0, 0, 50, 1),
 }
-WARMTEOPLOSSING = "geen"  # standaard per buurt in zichtjaar 2025
+WARMTEOPLOSSING = "all-electric"  # standaard per buurt (in alle zichtjaren; telt alleen in 2050 mee in de stapeling)
 EV_SCENARIO = "middel"  # standaard prognose voor het aantal EV's (laag, middel of hoog), voor alle buurten
 JAREN = (2025, 2035, 2050)
 JAAR = JAREN[0]  # standaard zichtjaar
+# De warmteoplossing (bestaande woningen en niet-woningen) telt pas vanaf dit zichtjaar mee in de stapeling; daarvoor geen
+# toename. Nieuwbouw met eigen warmtepomp telt in elk jaar mee. Tab 3 rekent in elk jaar door, ter informatie.
+JAAR_WARMTEOPLOSSING = 2050
 
 # Standaardwaarden per zichtjaar: bij het kiezen van een zichtjaar staan deze velden op de waarde van dat jaar. Eigen
 # wijzigingen vervallen bij een jaarwissel (het jaar zit in de sleutel van het veld). Velden die hier niet staan, hebben
@@ -97,11 +112,3 @@ def standaard(naam: str, veld: Veld, jaar: int) -> float:
 # Invoervelden met een standaardwaarde uit parameters.csv; ze blijven meetellen in de status (mock, placeholder)
 UIT_DATA = {"cop_ae", "cop_mt_wp"}
 NAMEN = (set(ALGEMEEN) - UIT_DATA) | set(PER_BUURT) | {"warmteoplossing", "pomp_kw_buurt", "ev_scenario"}  # geen data: telt niet mee in de status
-
-
-def eenheid_kort(veld: Veld) -> str:
-    """Korte eenheid voor het label in de compacte zijbalk: het eerste woord van de eenheid, met enkele uitzonderingen."""
-    if veld.eenheid.startswith("kWh warmte per kWh stroom"):  # COP: geen eenheid
-        return ""
-    eerste = veld.eenheid.split()[0].rstrip(",;")
-    return {"W": "W per woning", "MWh": "MWh per jaar"}.get(eerste, eerste)

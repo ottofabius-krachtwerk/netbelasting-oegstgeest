@@ -35,10 +35,10 @@ def meta(kaart: int) -> tuple[str, str]:
         5: ("e-bestelbussen en e-trucks per buurt (prognose min 2025; alleen de toename) · laadenergie per voertuigtype · "
             "laadprofiel per voertuigtype",
             "ElaadNL Outlook scenariotool (aantal e-bestelbussen en e-trucks per scenario en jaar) · invoer zijbalk · "
-            "laadprofiel: schetsprofiel per voertuigtype (aanname) · laadenergie: aanname, bron open"),
+            "laadprofiel: schetsprofiel per voertuigtype (aanname) · laadenergie: ElaadNL Outlook Logistiek 2025Q1"),
         4: ("prognose aantal EV's per buurt (scenario laag, middel of hoog; totaal) · aandeel publiek laden · aandeel slim laden thuis en "
             "publiek · laadenergie per auto · laadverloop en spreiding per laadpunt, thuis en publiek, standaard en slim",
-            "ElaadNL Outlook scenariotool (aantal EV's per scenario en jaar) · invoer zijbalk · ElaadNL gegenereerde "
+            "ElaadNL Outlook scenariotool (aantal EV's per scenario en jaar) · laadenergie: ElaadNL Outlook Personenauto's 2024 · invoer zijbalk · ElaadNL gegenereerde "
             "laadpuntprofielen 2025 · slim thuis: aanname"),
         7: ("jaaropwek huidige zon op woningen en niet-woningen (vaste basis) · resterende dakpotentie zon per buurt, "
             "woningen en niet-woningen · benutting in %, apart voor woningen en niet-woningen (extra) · instraling op "
@@ -49,14 +49,17 @@ def meta(kaart: int) -> tuple[str, str]:
             f"alleen verbruik; zon van bedrijven in tab {t(7)}",
             "Klimaatmonitor (elektriciteitsverbruik per bedrijfstak, 36 GWh in 2024) · CBS wijk- en buurtkaart 2025 · "
             "verloop verbruik: vlak, alleen werkdagen (aanname)"),
-        3: ("woningen per buurt · aandeel woningen met nu al een warmtepomp (alleen de toename telt hier) · gasverbruik "
-            "per woning · warmteoplossing en isolatie per buurt · graaddagen · verloop · COP · "
-            "temperatuur en pompvermogen warmtenet · warmtebron ZLT-net (aquathermie TEO/TEA, ondiepe geothermie, of buiten "
+        3: ("woningen per buurt · aandeel woningen met nu al een warmtepomp (alleen de toename telt hier) · aandeel "
+            "stadswarmte · gasverbruik "
+            "per woning · gasverbruik en aantal gebouwen niet-woningen per buurt · aandeel ruimteverwarming niet-woningen · "
+            "warmteoplossing en isolatie per buurt · graaddagen · verloop · COP · "
+            "temperatuur, pompvermogen en netverlies warmtenet · warmtebron ZLT-net (aquathermie TEO/TEA, ondiepe geothermie, of buiten "
             "de buurt) · warmteproductie MT-net (collectieve warmtepomp of buiten de buurt) · aandeel gasgestuurde "
             "piek- en backupvoorziening",
             "Klimaatmonitor (gas per woningtype, woningen) · KNMI station 215 (graaddagen 2025) · "
             "buitentemperatuur: aanname −10 °C · verloop: vlak (onderbouwing samen met Heat Geek) · "
-            "COP: open"),
+            "pompvermogen: simulatiesheet gemeente Oegstgeest · netverlies: PBL Startanalyse 2025 (Tabel 36) · COP: aanname · "
+            "niet-woningen: Bewerkte data per buurt 1-1-2025 (gas, verdeeld naar m² BVO) en bebouwingsbestand gemeente (aantal gebouwen)"),
         1: (f"woningen en netto verbruik per woningtype · jaaropwek huidige zon bij woningen (alleen voor netto naar "
             f"bruto; de opwek zelf staat in tab {t(7)}) · NEDU-profiel · huidige warmtepompen en EV's zitten in het netto "
             "verbruik",
@@ -71,33 +74,7 @@ def meta(kaart: int) -> tuple[str, str]:
     }[kaart]
 
 
-# Openstaande punten per tab (bordnummer; 9 is stapeling), onderaan elke tab in beide weergaven. Kort en in gewone taal.
-OPEN_PUNTEN = {
-    1: ["Aandeel woningen met warmtepomp of EV in de NEDU-steekproef (2021 tot 2023)",
-        "Nagaan of gemengde panden (deels wonen) in het bronbestand bij wonen zijn ingedeeld; dat is de gekozen regel"],
-    2: [],
-    3: ["Warmtevraag nieuwbouwwoning (4.000 kWh per jaar) is een beste inschatting; onderbouwen met netbewuste nieuwbouw",
-        "Pompvermogen warmtenet (100 W per woning) verifiëren",
-        "Warmteverlies bij transport in warmtenetten is nog niet meegenomen",
-        "Ontwerpdag met constant −10 °C is een aanname"],
-    4: ["Laadenergie per auto per werkdag onderbouwen",
-        "Aandeel publiek laden (40 %) is een aanname",
-        "Aantal EV's in 2025: ElaadNL en Klimaatmonitor verschillen; we gebruiken de ElaadNL Outlook scenariotool "
-        "(2.833 EV's in de gemeente), die completer is dan de Klimaatmonitor (1.201)",
-        "Slim thuisladen (vlak van 01:00 tot 06:00) is een aanname"],
-    5: ["Laadenergie per bestelbus (40 kWh) en per truck (150 kWh) zijn placeholders",
-        "Laadprofielen per voertuigtype uit een bron halen",
-        "Standaard aandeel slim laden per zichtjaar onderbouwen (nu bestelbussen 10, 40, 70 % en trucks 20, 50, 80 %)"],
-    6: ["Verdeling over de buurten is nu gelijk; verfijnen met CBS-wijkdata of BAG-gebruiksoppervlak",
-        "Verwarming van niet-woningen nog uitwerken",
-        "Verloop over de dag is vlak (aanname)"],
-    7: ["Keuze ontwerpdag: zonnige echte dag of bewolkte dag",
-        "Instraling per jaar naar KNMI (1.220 kWh/m²)",
-        "Zonnedakje: potentie in kWh of kWp, en of 'resterend' de huidige panelen uitsluit"],
-    8: ["Verwachte adoptiegraad per jaartal onderbouwen"],
-    9: ["Spreiding (95 %-grens) nu alleen voor laden personenauto's",
-        "Standaardwaarden voor 2035 en 2050 zijn voorlopig"],
-}
+# Openstaande punten staan niet in de app maar in docs/openstaande_punten.md.
 
 
 # Links bij de bronnen bovenaan een tab: (alleen als de bron dit bevat, tekst die de link wordt, url). Alle passende
@@ -112,7 +89,11 @@ BRON_LINKS = [
     ("(instraling", "KNMI station 215", "https://www.knmi.nl/nederland-nu/klimatologie/uurgegevens"),
     ("RAMP", "RAMP-kookprofielen NL (2022)", "https://zenodo.org/records/6579421"),
     ("Outlook", "ElaadNL Outlook scenariotool", "https://outlook.elaad.nl/scenariotool"),
+    ("Outlook Logistiek", "ElaadNL Outlook Logistiek 2025Q1",
+     "https://elaad.nl/wp-content/uploads/downloads/Outlook_Logistiek_2025Q1_def.pdf"),
     ("ElaadNL", "ElaadNL gegenereerde laadpuntprofielen 2025", "https://elaad.nl/data/"),
+    ("PBL Startanalyse 2025", "PBL Startanalyse 2025",
+     "https://www.pbl.nl/downloads/pbl-2025-concept-verdiepend-rapport-startanalyse-2025-5630pdf"),
     ("EPEX", "EPEX NL", "https://www.epexspot.com/en/market-results"),
     ("Energy Quantified", "Energy Quantified", "https://www.energyquantified.com"),
 ]

@@ -34,11 +34,25 @@ def q_jaar(b, p) -> float:
 
 
 def n_woningen(oplossing: str, b) -> float:
-    """Bestaande woningen die overgaan op de warmteoplossing: alle woningen van nu min die nu al een warmtepomp hebben;
-    bij "geen" 0. De extra woningen uit tab 1 tellen hier niet mee; nieuwbouw heeft een eigen invoer (extra_nieuwbouw)."""
+    """Bestaande woningen die overgaan op de warmteoplossing: alle woningen van nu min die nu al een warmtepomp hebben,
+    daarna × (1 − aandeel stadswarmte): het profiel van de bestaande woningen schaalt met dat aandeel. Bij "geen" 0.
+    De extra woningen uit tab 1 tellen hier niet mee; nieuwbouw heeft een eigen invoer (extra_nieuwbouw)."""
     if oplossing == "geen":
         return 0.0
-    return b["woningen_nu"] * (1 - b["wp_aandeel_huidig"] / 100)
+    return b["woningen_nu"] * (1 - b["wp_aandeel_huidig"] / 100) * (1 - b.get("stadswarmte_pct", 0.0) / 100)
+
+
+def netverlies_dag(oplossing: str, p, mt_opwek: str, zlt_bron: str) -> float:
+    """Leidingverlies van het warmtenet in de buurt per aansluiting (woning of gebouw) per dag, in kWh warmte (PBL Startanalyse 2025,
+    Tabel 36: vast per aansluiting, los van de warmtevraag). Alleen als de warmte in de buurt wordt opgewekt: MT met
+    collectieve warmtepomp, ZLT met een bron in de buurt. Warmte van buiten de buurt: het verlies telt hier niet mee."""
+    if oplossing == "MT" and mt_opwek in MT_COP:
+        gj = p["netverlies_mt_gj"]
+    elif oplossing == "ZLT" and zlt_bron in ZLT_T_BRON:
+        gj = p["netverlies_zlt_gj"]
+    else:
+        return 0.0
+    return gj * 1000 / 3.6 / 365
 
 
 def cop_dag(oplossing: str, p, mt_opwek: str = MT_STANDAARD) -> float:
@@ -69,6 +83,20 @@ def cop_bron(zlt_bron: str, p) -> float:
     t_net, t_bron = p["t_net_zlt"], p[ZLT_T_BRON[zlt_bron]]
     carnot = (t_net + 273.15) / (t_net - t_bron) if t_net > t_bron else float("inf")
     return min(p["cop_bron_max"], p["eta_bron"] * carnot)
+
+
+def stroom_warmte(q: float, n: float, oplossing: str, c: float, c_bron: float, q_v: float, gas: float) -> tuple[float, float]:
+    """Stroom voor q kWh warmte bij n aansluitingen op deze dag: (warmtepomp, booster of collectieve warmtepomp; centrale
+    bronwarmtepomp). Woningen rekenen per woning (q per woning, n = 1), niet-woningen voor de hele buurt (n gebouwen).
+
+    MT: de collectieve warmtepomp levert de warmte plus het netverlies, min het deel van de gasgestuurde piek- en
+    backupvoorziening. ZLT: de booster tilt q op (÷ COP); de bronwarmtepomp levert de rest van de warmte aan het net
+    (q × (1 − 1/COP)) plus het netverlies.
+    """
+    q_inst = q + n * q_v if oplossing == "MT" else q  # warmte die de warmtepomp(en) leveren
+    e_wp = 0.0 if np.isnan(c) else q_inst * (1 - gas) / c
+    e_bron = 0.0 if np.isnan(c_bron) or np.isnan(c) else (q * (1 - 1 / c) + n * q_v) / c_bron
+    return e_wp, e_bron
 
 
 def e_pomp(oplossing: str, p, b, N: float, invoer: str = "per woning") -> float:
@@ -111,11 +139,24 @@ class Resultaat:
     zlt_bron: str = ZLT_STANDAARD
     cop_bron: float = float("nan")  # systeem-COP van de centrale bronwarmtepomp (ZLT); nan = buiten beschouwing
     e_bron: float = 0.0        # kWh stroom per woning per dag voor de centrale bronwarmtepomp (ZLT)
+    q_verlies: float = 0.0     # kWh warmte per woning per dag: leidingverlies van het warmtenet in de buurt
+    stadswarmte_pct: float = 0.0  # % woningen op stadswarmte; profiel bestaande woningen × (1 − aandeel)
     # nieuwbouw: eigen warmtepomp (COP all-electric), warmtevraag volgens netbewuste nieuwbouw; telt mee in P
     N_nieuw: float = 0.0
     q_nieuw_ref: float = 0.0   # kWh warmte per nieuwbouwwoning op deze dag
     E_nieuw: float = 0.0       # kWh stroom per nieuwbouwwoning op deze dag
-    P_bestaand: np.ndarray | None = None  # profiel van de bestaande woningen; P = P_bestaand + nieuwbouw
+    P_bestaand: np.ndarray | None = None  # profiel van de bestaande woningen; P = P_bestaand + nieuwbouw + niet-woningen
+    # niet-woningen in de buurt (totaal, niet per gebouw): gaan helemaal over op de warmteoplossing van de buurt (geen
+    # stadswarmte, geen isolatie); netverlies en pompenergie per gebouw zoals per woning
+    nw_gebouwen: float = 0.0   # aangesloten gebouwen (0 bij "geen")
+    nw_gas: float = 0.0        # m³ gas per jaar, alle niet-woningen in de buurt
+    nw_q_jaar: float = 0.0     # kWh warmte per jaar (ruimteverwarming)
+    nw_q_ref: float = 0.0      # kWh warmte op deze dag
+    nw_e_warmtepomp: float = 0.0  # kWh stroom op deze dag
+    nw_e_bron: float = 0.0
+    nw_e_pomp: float = 0.0
+    nw_E: float = 0.0          # kWh stroom op deze dag, alle niet-woningen samen
+    P_nw: np.ndarray | None = None
 
 
 def bereken(b, p, dag, prof, oplossing: str | None = None,
@@ -130,11 +171,12 @@ def bereken(b, p, dag, prof, oplossing: str | None = None,
     # MT: de gasgestuurde piek- en backupvoorziening levert een deel van de piekvraag; de warmtevraag is op deze dag
     # constant genomen, dus dat deel geldt ook voor de energie. De collectieve warmtepomp levert de rest.
     gas = p["mt_gas_pct"] / 100 if oplossing == "MT" and mt_opwek in MT_COP else 0.0
-    e_wp = 0.0 if np.isnan(c) else q_ref * (1 - gas) / c  # warmtepomp, booster of collectieve warmtepomp
-    e_p = e_pomp(oplossing, p, b, N, pomp_invoer)
-    # ZLT: de booster haalt (1 − 1/COP) van de warmte uit het net; de centrale bronwarmtepomp levert die warmte aan het net
+    # leidingverlies per aansluiting: MT bovenop de warmte van de collectieve warmtepomp, ZLT bovenop die van de bronwarmtepomp
+    q_v = netverlies_dag(oplossing, p, mt_opwek, zlt_bron)
+    q_mt = q_ref + q_v if oplossing == "MT" else q_ref  # warmte die de MT-installatie per woning levert
     c_bron = cop_bron(zlt_bron, p) if oplossing == "ZLT" else float("nan")
-    e_bron = 0.0 if np.isnan(c_bron) or np.isnan(c) else q_ref * (1 - 1 / c) / c_bron
+    e_wp, e_bron = stroom_warmte(q_ref, 1, oplossing, c, c_bron, q_v, gas)  # per woning
+    e_p = e_pomp(oplossing, p, b, N, pomp_invoer)
     E = e_wp + e_bron + e_p
     # nieuwbouw, los van de gekozen warmteoplossing: eigen warmtepomp, geen isolatiereductie (al op nieuwbouwniveau)
     N_nieuw = float(b.get("extra_nieuwbouw", 0.0))
@@ -154,9 +196,20 @@ def bereken(b, p, dag, prof, oplossing: str | None = None,
         lo, hi = p["cop_min_bron"], p["cop_max_bron"]
         checks.append(Check(f"COP bronwarmtepomp ({zlt_bron}) binnen controlebereik", nl(c_bron, 2),
                             f"{nl(lo, 1)} tot {nl(hi, 1)}", lo <= c_bron <= hi))
-    P_bestaand, P = P, P + p_kw(N_nieuw, E_nieuw, v)  # nieuwbouw ook vlak
+    # niet-woningen: gas × aandeel ruimteverwarming → warmte op deze dag → zelfde rekenregel als woningen, voor de hele buurt
+    nw_n = 0.0 if oplossing == "geen" else float(b.get("nw_gebouwen", 0.0))
+    nw_gas = float(b.get("nw_gas_m3", 0.0))
+    nw_q_jaar = nw_gas * p["nw_aandeel_rv"] / 100 * p["calorische_waarde"] * p["ketelrendement"]
+    nw_q_ref = 0.0 if oplossing == "geen" else nw_q_jaar * gd_ref / p["gd_jaar"]
+    nw_wp, nw_bron = stroom_warmte(nw_q_ref, nw_n, oplossing, c, c_bron, q_v, gas)
+    # pompen: hetzelfde vermogen per gebouw als per woning; een opgegeven totaal voor de buurt dekt de gebouwen al
+    nw_p = nw_n * p["pomp_w_woning"] / 1000 * 24 if oplossing in ("ZLT", "MT") and pomp_invoer == "per woning" else 0.0
+    nw_E = nw_wp + nw_bron + nw_p
+    P_nw = p_kw(1.0, nw_E, v)  # vlak, zoals de woningen
+    P_bestaand, P = P, P + p_kw(N_nieuw, E_nieuw, v) + P_nw  # nieuwbouw ook vlak
     return Resultaat(oplossing, N, b["gas_m3_per_woning"], p["gas_tapwater_koken_m3"], q_jaar_gas(b, p),
                      Q, gd_ref,
                      q_ref, T, vorm_bron, c, e_wp, e_p, E, v, P, checks, pomp_invoer,
-                     float(b["woningen_nu"]), float(b["wp_aandeel_huidig"]), mt_opwek, gas * 100, N * q_ref / 24,
-                     zlt_bron, c_bron, e_bron, N_nieuw, q_nieuw_ref, E_nieuw, P_bestaand)
+                     float(b["woningen_nu"]), float(b["wp_aandeel_huidig"]), mt_opwek, gas * 100, N * q_mt / 24,
+                     zlt_bron, c_bron, e_bron, q_v, float(b.get("stadswarmte_pct", 0.0)), N_nieuw, q_nieuw_ref, E_nieuw, P_bestaand,
+                     nw_n, nw_gas, nw_q_jaar, nw_q_ref, nw_wp, nw_bron, nw_p, nw_E, P_nw)

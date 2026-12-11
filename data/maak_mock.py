@@ -111,6 +111,8 @@ buurten = pd.DataFrame([{
         "bestel": {"laag": (2, 12, 20), "middel": (2, 15, 25), "hoog": (2, 18, 30)},
         "truck": {"laag": (1, 3, 6), "middel": (1, 5, 9), "hoog": (1, 7, 12)}}.items()
        for s, ws in rij.items() for j, w in zip((2025, 2035, 2050), ws)},
+    "nw_gas_m3": 150_000,  # mock: gasverbruik niet-woningen in de buurt per jaar
+    "nw_gebouwen": 30,     # mock: aantal niet-woningen (aansluitingen op een warmtenet)
     "zon_bedrijven_kwh_jaar": 300_000,  # mock: jaaropwek zon op overige daken (Zonnedakje alle daken min woningen)
 }])
 
