@@ -1,10 +1,10 @@
-"""Inlezen van een dataset (mock of echt). Beide gebruiken hetzelfde schema."""
+"""Inlezen van de dataset in data/real/ en controle van het schema."""
 from dataclasses import dataclass
 from pathlib import Path
 
 import pandas as pd
 
-DATA = Path(__file__).resolve().parent.parent / "data"
+DATA = Path(__file__).resolve().parent.parent / "data" / "real"
 
 # woningtype -> sleutel; per type een kolom woningen_<sleutel> in buurten.csv en een parameter e_netto_<sleutel>
 WONINGTYPEN = {"Vrijstaand": "vrijstaand", "2-onder-1-kap": "twee_onder_een_kap", "Hoekwoning": "hoekwoning",
@@ -22,14 +22,14 @@ SCHEMA = {
                     "nw_gas_m3", "nw_gebouwen"],  # niet-woningen: gasverbruik per jaar en aantal gebouwen in de buurt
     "bedrijfstakken.csv": ["bedrijfstak", "e_jaar_kwh_gemeente"],
     "instraling_dayahead.csv": ["datum", "kwartier", "tijd", "I", "prijs"],
-    "profielen.csv": ["kwartier", "tijd", "nedu_e1a", "wp_aggregaat", "koken",
+    "profielen.csv": ["kwartier", "tijd", "nedu_e1a", "koken",
                       "ev_ongestuurd_thuis", "ev_ongestuurd_thuis_sd", "ev_slim_thuis", "ev_slim_thuis_sd",
                       "ev_ongestuurd_publiek", "ev_ongestuurd_publiek_sd", "ev_slim_publiek", "ev_slim_publiek_sd", "logistiek_bestel",
                       "logistiek_truck", "logistiek_bestel_slim", "logistiek_truck_slim"],
     "parameters.csv": ["naam", "kaart", "rol", "label", "waarde", "eenheid", "min", "max", "stap", "status", "bron"],
     "status.csv": ["naam", "status", "bron"],
 }
-RANG = {"bron": 0, "aanname": 0, "mock": 1, "placeholder": 2}
+RANG = {"bron": 0, "aanname": 0, "placeholder": 1}
 WARMTEOPLOSSINGEN = ["geen", "all-electric", "ZLT", "MT"]
 
 
@@ -39,7 +39,6 @@ class DataFout(Exception):
 
 @dataclass
 class Dataset:
-    bron: str
     buurten: pd.DataFrame
     bedrijfstakken: pd.DataFrame
     dag: pd.DataFrame
@@ -48,17 +47,16 @@ class Dataset:
     statussen: pd.DataFrame
 
     def status(self, *namen: str) -> str:
-        """Zwakste status van de gebruikte tabellen, reeksen en parameters: bron < mock < placeholder."""
-        st = [self.statussen["status"].get(n) or self.parameters["status"].get(n) or "mock" for n in namen]
-        return max(st, key=lambda s: RANG.get(s, 1)) if st else "bron"
+        """Zwakste status van de gebruikte tabellen, reeksen en parameters: bron en aanname < placeholder."""
+        st = [self.statussen["status"].get(n) or self.parameters["status"].get(n) or "aanname" for n in namen]
+        return max(st, key=lambda s: RANG.get(s, 0)) if st else "bron"
 
 
-def laad(bron: str) -> Dataset:
-    """Lees data/<bron>/ en controleer het schema. Gooit DataFout met alle problemen."""
-    map_ = DATA / bron
+def laad() -> Dataset:
+    """Lees data/real/ en controleer het schema. Gooit DataFout met alle problemen."""
     fouten, tabellen = [], {}
     for bestand, kolommen in SCHEMA.items():
-        pad = map_ / bestand
+        pad = DATA / bestand
         if not pad.exists():
             fouten.append(f"{bestand} ontbreekt")
             continue
@@ -72,9 +70,8 @@ def laad(bron: str) -> Dataset:
             if len(tabellen[bestand]) != 96:
                 fouten.append(f"{bestand}: {len(tabellen[bestand])} rijen, verwacht 96")
     if fouten:
-        raise DataFout(f"data/{bron}/: " + "; ".join(fouten))
+        raise DataFout("data/real/: " + "; ".join(fouten))
     return Dataset(
-        bron=bron,
         buurten=tabellen["buurten.csv"].set_index("buurt_code").assign(  # woningen = som van de woningtypen
             woningen=lambda df: df[[f"woningen_{k}" for k in WONINGTYPEN.values()]].sum(axis=1)),
         bedrijfstakken=tabellen["bedrijfstakken.csv"],

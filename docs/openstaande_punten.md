@@ -33,7 +33,7 @@ Per tab, in de nummering van de app.
 - Verloop over de dag is vlak, alleen werkdagen (aanname).
 
 ## 7 Zonne-opwek
-- Huidige opwek niet-woningen = Zonnedakje voor alle overige panden: alle daken min de woningen (nu nog mock). Controle toevoegen: opwek woningen + overige panden = totaal Zonnedakje voor de buurt.
+- Opwek en dakpotentie per buurt (woningen en niet-woningen) gecontroleerd: gelijk aan de Excel "Bewerkte data per buurt 1-1-2025" (11-12-2026).
 
 ## 8 Thuisbatterij
 - Verwachte adoptiegraad per zichtjaar onderbouwen.
@@ -42,4 +42,4 @@ Per tab, in de nummering van de app.
 - Spreiding (95 %-grens) nu alleen voor laden personenauto's.
 
 ## Algemeen
-- Aannames in `data/*/parameters.csv` met status "mock" of "aanname" langslopen en waar mogelijk een bron geven.
+- Aannames in `data/*/parameters.csv` met status "aanname" langslopen en waar mogelijk een bron geven.

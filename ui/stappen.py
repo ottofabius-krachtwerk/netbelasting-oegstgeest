@@ -37,7 +37,7 @@ def _vak(naam: str):
     return _VAK[naam] if _VAK[naam] is not None else st.container()
 
 
-LABEL = {"mock": ("mock", "#52514e", "#f0efec"), "placeholder": ("placeholder", "#8a4b00", "#fdeccc")}
+LABEL = {"placeholder": ("placeholder", "#8a4b00", "#fdeccc")}
 
 
 def badge(status: str) -> str:
@@ -127,6 +127,18 @@ def kop(invoer: str, bronnen: str, extra: str = "") -> None:
                 f"{invoerregel}{bronregel}</div>", unsafe_allow_html=True)
     _VAK["profiel"] = st.container()
     _VAK["methode"] = st.expander("Methodiek per stap")
+
+
+def piek_kw(P, wat: str = "Piek", laagste: bool = False) -> str:
+    """Piekvermogen van het buurtprofiel voor de samenvatting; laagste: grootste opwek of ontladen."""
+    P = np.asarray(P)
+    return f"<b>{wat} {nl(max(-P.min() if laagste else P.max(), 0))} kW</b>"
+
+
+def samenvatting(*delen: str) -> None:
+    """Eén regel bovenaan de tab, boven de formule: piekvermogen van de buurt en de aantallen."""
+    _vak("profiel").markdown(f"<div style='font-size:1rem;color:#0b0b0b;margin:-.3rem 0 .5rem'>{' · '.join(delen)}</div>",
+                             unsafe_allow_html=True)
 
 
 def formule(zin: str, symbolen: str) -> None:

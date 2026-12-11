@@ -26,7 +26,7 @@ def kleur(kaart: int) -> str:
 
 
 def meta(kaart: int) -> tuple[str, str]:
-    """Korte regels 'Invoer' en 'Bronnen' bovenaan een tab. Bronnen gelden ook waar nu mockdata staat."""
+    """Korte regels 'Invoer' en 'Bronnen' bovenaan een tab."""
     t = kn
     return {
         2: ("huishoudens per buurt · extra aandeel elektrisch koken · kookenergie per huishouden · verloop koken",
@@ -47,7 +47,7 @@ def meta(kaart: int) -> tuple[str, str]:
             "(instraling)"),
         6: (f"verbruik per bedrijfstak (gemeente) · aantal buurten · werkdagen · groei niet-huishoudelijk (MWh per jaar) · "
             f"alleen verbruik; zon van bedrijven in tab {t(7)}",
-            "Klimaatmonitor (elektriciteitsverbruik per bedrijfstak, 36 GWh in 2024) · CBS wijk- en buurtkaart 2025 · "
+            "Dashboard energieverbruik Oegstgeest 2024 (diensten en industrie, 35,9 GWh; gelijk aan CBS) · CBS wijk- en buurtkaart 2025 · "
             "verloop verbruik: vlak, alleen werkdagen (aanname)"),
         3: ("woningen per buurt · aandeel woningen met nu al een warmtepomp (alleen de toename telt hier) · aandeel "
             "stadswarmte · gasverbruik "

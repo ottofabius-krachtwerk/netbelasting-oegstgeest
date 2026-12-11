@@ -28,7 +28,9 @@ ALGEMEEN = {
     "cop_mt_wp": Veld(3, "COP collectieve warmtepomp", "kWh warmte per kWh stroom, systeem-COP naar 70 °C", 3.0, 1, 6, 0.1,
                       "Standaard de waarde uit de parameters (aanname, bron open)"),
     "t_net_zlt": Veld(3, "Temperatuur ZLT-warmtenet", "°C watertemperatuur van het net", 25, 5, 45, 1,
-                      "Projectaanname: bron levert 25 °C"),
+                      "Projectaanname: 25 °C"),
+    "t_bron_zlt": Veld(3, "Temperatuur bronwater ZLT", "°C, de bronwarmtepomp tilt dit naar de temperatuur van het net",
+                       10, 0, 40, 1, "Projectaanname: 10 °C"),
     "mt_gas_pct": Veld(3, "Piek- en backupvoorziening (gas)", "% van de piekvraag warmte van het MT-net", 0, 0, 100, 5),
     "pomp_w_woning": Veld(3, "Pompvermogen warmtenet", "W per aansluiting (woning of gebouw); constant", 50, 0, 500, 5,
                          "50 W per woning, gelijktijdigheid 1,0 (simulatiesheet gemeente Oegstgeest); hetzelfde "
@@ -50,9 +52,9 @@ ALGEMEEN = {
                              "MWh per jaar, bovenop het huidige verbruik; gelijk verdeeld over de buurten",
                              0, -20000, 100000, 100),
     "slim_log_bestel": Veld(5, "Aandeel slim laden bestelbussen", "% van de laadenergie van bestelbussen", 10, 0, 100, 5,
-                            "Standaard per zichtjaar 10, 40 en 70 %: voorlopige aanname, nog te onderbouwen"),
+                            "Standaard per zichtjaar 10, 30 en 50 %: voorlopige aanname, nog te onderbouwen"),
     "slim_log_truck": Veld(5, "Aandeel slim laden trucks", "% van de laadenergie van trucks", 20, 0, 100, 5,
-                           "Standaard per zichtjaar 20, 50 en 80 %: voorlopige aanname, nog te onderbouwen"),
+                           "Standaard per zichtjaar 20, 40 en 50 %: voorlopige aanname, nog te onderbouwen"),
     "bat_adoptie": Veld(8, "Woningen met thuisbatterij", "% van alle woningen in de buurt", 10, 0, 100, 1),
 }
 
@@ -78,7 +80,7 @@ PER_BUURT = {
 WARMTEOPLOSSING = "all-electric"  # standaard per buurt (in alle zichtjaren; telt alleen in 2050 mee in de stapeling)
 EV_SCENARIO = "middel"  # standaard prognose voor het aantal EV's (laag, middel of hoog), voor alle buurten
 JAREN = (2025, 2035, 2050)
-JAAR = JAREN[0]  # standaard zichtjaar
+JAAR = JAREN[-1]  # standaard zichtjaar
 # De warmteoplossing (bestaande woningen en niet-woningen) telt pas vanaf dit zichtjaar mee in de stapeling; daarvoor geen
 # toename. Nieuwbouw met eigen warmtepomp telt in elk jaar mee. Tab 3 rekent in elk jaar door, ter informatie.
 JAAR_WARMTEOPLOSSING = 2050
@@ -93,8 +95,8 @@ STANDAARD_PER_JAAR = {
     "slim_publiek": {2025: 0, 2035: 25, 2050: 50},
     # logistiek: wagenparken laden op het eigen terrein en sturen eerder slim (netaansluiting, kosten); trucks het
     # sterkst door het hoge laadvermogen. Voorlopige aanname, nog te onderbouwen.
-    "slim_log_bestel": {2025: 10, 2035: 40, 2050: 70},
-    "slim_log_truck": {2025: 20, 2035: 50, 2050: 80},
+    "slim_log_bestel": {2025: 10, 2035: 30, 2050: 50},
+    "slim_log_truck": {2025: 20, 2035: 40, 2050: 50},
     "groei_niet_huish": {2025: 0, 2035: 3600, 2050: 7200},  # MWh per jaar; ruim 10 en 20 % van 36 GWh
     "bat_adoptie": {2025: 10, 2035: 20, 2050: 35},
     "isolatie_reductie": {2025: 0, 2035: 10, 2050: 20},
@@ -109,6 +111,6 @@ def standaard(naam: str, veld: Veld, jaar: int) -> float:
     return float(STANDAARD_PER_JAAR.get(naam, {}).get(jaar, veld.standaard))
 
 
-# Invoervelden met een standaardwaarde uit parameters.csv; ze blijven meetellen in de status (mock, placeholder)
+# Invoervelden met een standaardwaarde uit parameters.csv; ze blijven meetellen in de status (placeholder)
 UIT_DATA = {"cop_ae", "cop_mt_wp"}
 NAMEN = (set(ALGEMEEN) - UIT_DATA) | set(PER_BUURT) | {"warmteoplossing", "pomp_kw_buurt", "ev_scenario"}  # geen data: telt niet mee in de status

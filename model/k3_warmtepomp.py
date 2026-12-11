@@ -19,7 +19,7 @@ MT_COP = {"collectieve warmtepomp": "cop_mt_wp"}
 # per woning tilt het water daarna op naar de aanvoertemperatuur. "buiten beschouwing": de bronstroom telt niet mee.
 ZLT_BRON = ["buiten beschouwing", "aquathermie TEO", "aquathermie TEA", "ondiepe geothermie"]
 ZLT_STANDAARD = ZLT_BRON[1]  # standaard met bronstroom, zodat de vergelijking met andere oplossingen eerlijk is
-ZLT_T_BRON = {"aquathermie TEO": "t_bron_teo", "aquathermie TEA": "t_bron_tea", "ondiepe geothermie": "t_bron_geo"}
+ZLT_IN_BUURT = ZLT_BRON[1:]  # bron in de buurt: de bronwarmtepomp tilt het bronwater (t_bron_zlt) naar de nettemperatuur
 # Verloop all-electric: vlak over de dag (onderbouwing samen met Heat Geek, november 2026)
 
 
@@ -48,7 +48,7 @@ def netverlies_dag(oplossing: str, p, mt_opwek: str, zlt_bron: str) -> float:
     collectieve warmtepomp, ZLT met een bron in de buurt. Warmte van buiten de buurt: het verlies telt hier niet mee."""
     if oplossing == "MT" and mt_opwek in MT_COP:
         gj = p["netverlies_mt_gj"]
-    elif oplossing == "ZLT" and zlt_bron in ZLT_T_BRON:
+    elif oplossing == "ZLT" and zlt_bron in ZLT_IN_BUURT:
         gj = p["netverlies_zlt_gj"]
     else:
         return 0.0
@@ -72,15 +72,15 @@ def cop_dag(oplossing: str, p, mt_opwek: str = MT_STANDAARD) -> float:
 
 
 def cop_bron(zlt_bron: str, p) -> float:
-    """Systeem-COP van de centrale bronwarmtepomp van een ZLT-net: van de winterbrontemperatuur naar de nettemperatuur.
+    """Systeem-COP van de centrale bronwarmtepomp van een ZLT-net: van de temperatuur van het bronwater naar de nettemperatuur.
 
     COP = rendement × Carnot, met Carnot = T_net[K] ÷ (T_net − T_bron); het rendement is het systeemrendement inclusief
     bronpompen. Begrensd op een maximum (pompenergie, warmtewisselaar). Ligt de bron op of boven de nettemperatuur, dan is
     er geen warmtepomp nodig en geldt het maximum. Nan: de bron ligt buiten de buurt en telt niet mee.
     """
-    if zlt_bron not in ZLT_T_BRON:
+    if zlt_bron not in ZLT_IN_BUURT:
         return float("nan")
-    t_net, t_bron = p["t_net_zlt"], p[ZLT_T_BRON[zlt_bron]]
+    t_net, t_bron = p["t_net_zlt"], p["t_bron_zlt"]
     carnot = (t_net + 273.15) / (t_net - t_bron) if t_net > t_bron else float("inf")
     return min(p["cop_bron_max"], p["eta_bron"] * carnot)
 

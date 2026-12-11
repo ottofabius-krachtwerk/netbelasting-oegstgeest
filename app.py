@@ -23,29 +23,27 @@ ACTIEF = {v: k for k, v in TABLABEL.items()}.get(st.session_state.get("tabkeuze"
 
 
 @st.cache_data
-def _laad(bron: str, stempel: float):  # stempel telt mee in de cachesleutel
-    return laad(bron)
+def _laad(stempel: float):  # stempel telt mee in de cachesleutel
+    return laad()
 
 
-def _stempel(bron: str) -> float:
-    """Laatste wijziging van de CSV's van deze bron; een aangepast bestand laadt zo opnieuw in plaats van uit de cache."""
-    return max((p.stat().st_mtime for p in (DATA / bron).glob("*.csv")), default=0.0)
+def _stempel() -> float:
+    """Laatste wijziging van de CSV's; een aangepast bestand laadt zo opnieuw in plaats van uit de cache."""
+    return max((p.stat().st_mtime for p in DATA.glob("*.csv")), default=0.0)
 
 
-# Sidebar: databron en buurt gelden voor alle tabs; de rest staat in de groep van de tab waar het bij hoort
+# Sidebar: buurt en zichtjaar gelden voor alle tabs; de rest staat in de groep van de tab waar het bij hoort
 with st.sidebar:
-    echt = st.toggle("Echte data", value=True)
-    bron = "real" if echt else "mock"
     try:
-        data = _laad(bron, _stempel(bron))
+        data = _laad(_stempel())
     except DataFout as e:
         st.error(str(e))
         st.stop()
     if data.buurten.empty:
-        st.error(f"data/{bron}/buurten.csv bevat geen buurten.")
+        st.error("data/real/buurten.csv bevat geen buurten.")
         st.stop()
     code = st.selectbox("Buurt", data.buurten.index, format_func=lambda c: data.buurten.loc[c, "buurt_naam"])
-    jaar = st.radio("Zichtjaar", invoer.JAREN, horizontal=True, key="zichtjaar",
+    jaar = st.radio("Zichtjaar", invoer.JAREN, index=invoer.JAREN.index(invoer.JAAR), horizontal=True, key="zichtjaar",
                     help="Zet de invoer in de zijbalk op de standaardwaarden van dat jaar; eigen wijzigingen vervallen bij "
                          "een jaarwissel. De warmteoplossing wisselt niet mee. Waarden voor 2035 en 2050 zijn voorlopige "
                          "aannames.")
@@ -71,7 +69,7 @@ with st.sidebar:
         return _onthoud(sleutel, widget(label, opties, index=list(opties).index(gekozen), key=sleutel, **kw))
 
     def _sleutel(naam: str, per_buurt: bool) -> str:
-        return f"{bron}:{jaar}:{naam}:{code}" if per_buurt else f"{bron}:{jaar}:{naam}"
+        return f"{jaar}:{naam}:{code}" if per_buurt else f"{jaar}:{naam}"
 
     def _veld(naam: str, v: invoer.Veld, per_buurt: bool = False, standaard: float | None = None) -> float:
         """Eén invoerveld; per-buurt-velden hebben de buurtnaam in het label en een eigen sleutel per buurt.
@@ -91,23 +89,23 @@ with st.sidebar:
                 b[naam] = _veld(naam, v, per_buurt=True)
         if kaart == 3:
             b["warmteoplossing"] = _keuze(st.selectbox, f"Warmteoplossing{bij}", WARMTEOPLOSSINGEN,
-                                          invoer.WARMTEOPLOSSING, f"{bron}:warmteoplossing:{code}")
+                                          invoer.WARMTEOPLOSSING, f"warmteoplossing:{code}")
             for naam in ("stadswarmte_pct", "extra_nieuwbouw", "wp_aandeel_huidig", "isolatie_reductie"):
                 b[naam] = _veld(naam, invoer.PER_BUURT[naam], per_buurt=True)
             wo = b["warmteoplossing"]
             keuzes["mt_opwek"] = _keuze(st.radio, f"Warmteproductie MT-net 70 °C{bij}", k3_warmtepomp.MT_OPWEK,
-                                        k3_warmtepomp.MT_STANDAARD, f"{bron}:mtopwek:{code}", toon=wo == "MT",
+                                        k3_warmtepomp.MT_STANDAARD, f"mtopwek:{code}", toon=wo == "MT",
                                         format_func=lambda o: {"buiten beschouwing": "warmteproductie is buiten "
                                                                "de buurt"}.get(o, f"{o} naar 70 °C"))
             keuzes["zlt_bron"] = _keuze(st.radio, f"Warmtebron ZLT-net{bij}", k3_warmtepomp.ZLT_BRON,
-                                        k3_warmtepomp.ZLT_STANDAARD, f"{bron}:zltbron:{code}", toon=wo == "ZLT",
+                                        k3_warmtepomp.ZLT_STANDAARD, f"zltbron:{code}", toon=wo == "ZLT",
                                         format_func=lambda o: {"buiten beschouwing": "bron is buiten de buurt "
                                                                "(bronstroom telt niet mee)"}.get(o, f"{o} + "
                                                                                                     "centrale bronwarmtepomp"))
             net = wo in ("ZLT", "MT")  # alleen bij een warmtenet
             keuzes["pomp_invoer"] = _keuze(st.radio, "Pompvermogen warmtenet opgeven als", k3_warmtepomp.POMPINVOER,
-                                           k3_warmtepomp.POMPINVOER[0], f"{bron}:pompinvoer", toon=net, horizontal=True)
-            sleutel = f"{bron}:pomp_kw_buurt:{code}"  # standaard: het pompvermogen per woning × woningen
+                                           k3_warmtepomp.POMPINVOER[0], f"pompinvoer", toon=net, horizontal=True)
+            sleutel = f"pomp_kw_buurt:{code}"  # standaard: het pompvermogen per woning × woningen
             b["pomp_kw_buurt"] = bewaard.get(sleutel, invoer.ALGEMEEN["pomp_w_woning"].standaard * b["woningen"] / 1000)
             if net and keuzes["pomp_invoer"] == "totaal buurt":
                 b["pomp_kw_buurt"] = _onthoud(sleutel, st.number_input(
@@ -115,19 +113,19 @@ with st.sidebar:
                     key=sleutel))
         elif kaart == 4:  # prognose: totaal aantal EV's in de buurt, één scenario voor alle buurten
             keuzes["ev_scenario"] = st.radio("Prognose elektrische personenauto's", EV_SCENARIOS, horizontal=True,
-                                             index=EV_SCENARIOS.index(invoer.EV_SCENARIO), key=f"{bron}:ev_scenario")
+                                             index=EV_SCENARIOS.index(invoer.EV_SCENARIO), key=f"ev_scenario")
             b["ev_aantal"] = float(b[f"ev_{keuzes['ev_scenario']}_{jaar}"])
             b["ev_huidig"] = float(b[f"ev_{keuzes['ev_scenario']}_2025"])
         elif kaart == 5:  # logistiek: eigen scenario, alleen de toename t.o.v. 2025
             keuzes["log_scenario"] = st.radio("Prognose elektrische bestelbussen en trucks", EV_SCENARIOS, horizontal=True,
-                                              index=EV_SCENARIOS.index(invoer.EV_SCENARIO), key=f"{bron}:log_scenario")
+                                              index=EV_SCENARIOS.index(invoer.EV_SCENARIO), key=f"log_scenario")
             for t in LOG_TYPEN:
                 b[f"log_{t}_totaal"] = float(b[f"{t}_{keuzes['log_scenario']}_{jaar}"])  # alleen voor de kerncijfers
                 b[f"log_{t}_extra"] = max(0.0, float(b[f"{t}_{keuzes['log_scenario']}_{jaar}"]) - float(b[f"{t}_{keuzes['log_scenario']}_2025"]))
         elif kaart == 8:
-            keuzes["bat_modus"] = st.radio("Batterijmodus", k8_batterij.MODI, key=f"{bron}:batmodus")
+            keuzes["bat_modus"] = st.radio("Batterijmodus", k8_batterij.MODI, key=f"batmodus")
             keuzes["bat_kwh"] = st.radio("Capaciteit per thuisbatterij", k8_batterij.GROOTTES, index=1, horizontal=True,
-                                         format_func=lambda x: f"{x:.0f} kWh", key=f"{bron}:batkwh")
+                                         format_func=lambda x: f"{x:.0f} kWh", key=f"batkwh")
 
     def _relevant(naam: str) -> bool:
         """Invoer van de warmtepomptab alleen tonen als die bij de gekozen warmteoplossing hoort."""
@@ -137,12 +135,14 @@ with st.sidebar:
             return b["warmteoplossing"] == "MT" and keuzes["mt_opwek"] in k3_warmtepomp.MT_COP
         if naam == "t_net_zlt":
             return b["warmteoplossing"] == "ZLT"
+        if naam == "t_bron_zlt":
+            return b["warmteoplossing"] == "ZLT" and keuzes["zlt_bron"] in k3_warmtepomp.ZLT_IN_BUURT
         if naam == "mt_gas_pct":
             return b["warmteoplossing"] == "MT" and keuzes["mt_opwek"] in k3_warmtepomp.MT_COP
         if naam == "netverlies_mt_gj":
             return b["warmteoplossing"] == "MT" and keuzes["mt_opwek"] in k3_warmtepomp.MT_COP
         if naam == "netverlies_zlt_gj":
-            return b["warmteoplossing"] == "ZLT" and keuzes["zlt_bron"] in k3_warmtepomp.ZLT_T_BRON
+            return b["warmteoplossing"] == "ZLT" and keuzes["zlt_bron"] in k3_warmtepomp.ZLT_IN_BUURT
         if naam == "pomp_w_woning":
             return b["warmteoplossing"] in ("ZLT", "MT") and keuzes["pomp_invoer"] == "per woning"
         return True
@@ -181,7 +181,7 @@ r1 = k1_basis.bereken(b, p, prof)
 
 datum = pd.Timestamp(dag["datum"].iloc[0])
 kop = f"#### Netbelasting · {b['buurt_naam']} · {['ma', 'di', 'wo', 'do', 'vr', 'za', 'zo'][datum.weekday()]} {datum:%d-%m-%Y}"
-st.markdown(kop + ("  :gray-badge[mockdata]" if bron == "mock" else ""))
+st.markdown(kop)
 
 # Tabkeuze met rerun: de zijbalk opent de groep van de gekozen tab, en alleen die tab wordt opgebouwd
 # warmteoplossing: pas vanaf JAAR_WARMTEOPLOSSING in de stapeling; nieuwbouw (eigen warmtepomp) telt altijd

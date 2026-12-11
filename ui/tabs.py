@@ -13,7 +13,7 @@ from ui.charts import H_GROOT, KLEUR, MUTED, TIJD, balans, gestapeld, lijn, stav
 from ui.invoer import JAAR_WARMTEOPLOSSING
 from ui.kaarten import kaartnaam, kleur, kn, meta
 from ui import stappen
-from ui.stappen import badge, formule, kop, met_links, p_en_checks, stap
+from ui.stappen import badge, formule, kop, met_links, p_en_checks, piek_kw, samenvatting, stap
 
 VERLOOP = "% van de dag per kwartier"
 MEERVOUD = {"E-bestelbus": "e-bestelbussen", "E-truck": "e-trucks"}
@@ -74,6 +74,7 @@ def _kop(kaart: int, extra: str = "") -> None:
 def kaart1(r: k1_basis.Resultaat, p, tag) -> None:
     k = kleur(1)
     _kop(1)
+    samenvatting(piek_kw(r.P), f"<b>{nl(r.N)}</b> woningen")
     formule("Profiel = woningen × huishoudelijk verbruik per woning op deze dag × verloop over de dag (bruto, zonder "
              f"zon; alle opwek staat in tab {kn(7)})", "P[t] = 4 × N × E × v[t], Σ v = +1")
     t = r.types
@@ -140,7 +141,7 @@ def kaart3(r: k3_warmtepomp.Resultaat, varianten: dict, p, tag, p_isolatie: floa
     bron_zlt = r.oplossing == "ZLT" and not np.isnan(r.cop_bron)  # ZLT met een bronwarmtepomp in de buurt
     cop_par = {"geen": ("cop_ae",), "all-electric": ("cop_ae",),
                "ZLT": ("t_net_zlt", "cop_zlt_a", "cop_zlt_b")
-                      + (("eta_bron", "cop_bron_max", k3_warmtepomp.ZLT_T_BRON[r.zlt_bron]) if bron_zlt else ()),
+                      + (("eta_bron", "cop_bron_max") if bron_zlt else ()),
                "MT": (k3_warmtepomp.MT_COP[r.mt_opwek], "mt_gas_pct") if r.mt_opwek in k3_warmtepomp.MT_COP else ()
                }[r.oplossing]
     net = r.oplossing in ("ZLT", "MT")
@@ -151,6 +152,9 @@ def kaart3(r: k3_warmtepomp.Resultaat, varianten: dict, p, tag, p_isolatie: floa
              + (" + pompenergie van het warmtenet" if net else "") + "; plus nieuwbouw en niet-woningen",
              "P[t] = 4 × (N × E + N_nieuw × E_nieuw + E_nw) × v[t], E = Q_ref ÷ COP" + (" + E_bron" if bron_zlt else "")
              + (" + E_pomp" if net else ""))
+    samenvatting(piek_kw(r.P), f"<b>{nl(r.N)}</b> woningen die overgaan naar de warmteoplossing",
+                 f"<b>{nl(r.N_nieuw)}</b> nieuwbouwwoningen",
+                 f"<b>{nl(r.nw_gebouwen)}</b> gebouwen niet-woningen")
     cop = "–" if np.isnan(r.cop) else nl(r.cop, 1)
     stap(1, "Extra woningen op de warmteoplossing", nl(r.N), "woningen", extra=[("warmteoplossing", r.oplossing)],
          tag=tag("buurten"),
@@ -209,7 +213,7 @@ def kaart3(r: k3_warmtepomp.Resultaat, varianten: dict, p, tag, p_isolatie: floa
     reken6 = None
     if bron_zlt:
         q_net = r.q_ref * (1 - 1 / r.cop) + r.q_verlies
-        t_bron = p[k3_warmtepomp.ZLT_T_BRON[r.zlt_bron]]
+        t_bron = p["t_bron_zlt"]
         reken6 = [f"booster: {nl(r.q_ref, 1)} kWh warmte ÷ COP {nl(r.cop, 2)} = {nl(r.e_warmtepomp, 2)} kWh stroom",
                   f"warmte uit het net: {nl(r.q_ref, 1)} kWh × (1 − 1 ÷ {nl(r.cop, 2)}) + {nl(r.q_verlies, 1)} kWh "
                   f"netverlies = {nl(q_net, 1)} kWh",
@@ -236,7 +240,7 @@ def kaart3(r: k3_warmtepomp.Resultaat, varianten: dict, p, tag, p_isolatie: floa
                         "De COP hangt lineair af van de nettemperatuur (vaste term + per graad × temperatuur); later "
                         "beter: Carnot × rendement met de aanvoertemperatuur in de woning. "
                         + ("De rest van de warmte komt uit het net; de centrale bronwarmtepomp haalt die uit de bron "
-                           f"({r.zlt_bron}) en tilt hem naar de nettemperatuur, plus het leidingverlies van het net "
+                           f"({r.zlt_bron}, bronwater {nl(p['t_bron_zlt'])} °C) en tilt hem naar de nettemperatuur, plus het leidingverlies van het net "
                            "(vast per woning). COP = rendement × Carnot "
                            "(T_net ÷ (T_net − T_bron)), begrensd op een maximum; een hogere nettemperatuur geeft een "
                            "betere booster maar een slechtere bronwarmtepomp. Ondiepe geothermie is in de praktijk "
@@ -314,7 +318,7 @@ def kaart3(r: k3_warmtepomp.Resultaat, varianten: dict, p, tag, p_isolatie: floa
          fig=staven_gestapeld(vergelijk, onderdelen, [k, KLEUR[0], MUTED], "kW per woning"),
          extra=[(o, f"{nl(_piek_per_eenheid(v.E, v.v), 2)} kW per woning ({nl(v.P.max())} kW in de buurt)")
                 for o, v in vergelijk.items()],
-         tag=tag("t_ref", *q_par, "cop_ae", "cop_zlt_a", "cop_zlt_b", "t_bron_teo", "t_bron_tea", "t_bron_geo", "eta_bron",
+         tag=tag("t_ref", *q_par, "cop_ae", "cop_zlt_a", "cop_zlt_b", "eta_bron",
                  "cop_bron_max", "cop_mt_wp", "pomp_w_woning", "netverlies_mt_gj", "netverlies_zlt_gj"),
          uitleg="Dezelfde bestaande woning bij elke warmteoplossing, opgebouwd uit de onderdelen. Alle verlopen zijn vlak, dus "
                 "het vermogen is de hele dag gelijk. ZLT en MT met de gekozen bron of warmteproductie; 'geen' staat er "
@@ -332,9 +336,10 @@ def kaart3(r: k3_warmtepomp.Resultaat, varianten: dict, p, tag, p_isolatie: floa
 def kaart4(r: k4_laden_auto.Resultaat, p, tag, scenario: str, jaar: int) -> None:
     k = kleur(4)
     _kop(4)
+    samenvatting(piek_kw(r.P), f"<b>{nl(r.N)}</b> elektrische auto's")
     formule("Profiel = aantal elektrische auto's × laadenergie per auto op deze dag × laadverloop over de dag; het verloop mengt vier "
-             "profielen (thuis of publiek, standaard of slim). 95 %-grens = profiel + per profiel de opslag bij 100 % "
-             "van dat profiel × het aandeel",
+             "profielen (thuis of publiek, standaard of slim). 95 %-grens is bepaald op basis "
+             "van het totale aantal in de buurt",
              "P[t] = 4 × N × E × v[t], v = Σ w × v_profiel; P95[t] = P[t] + Σ w × opslag_profiel[t]")
     stap(1, "Elektrische auto's in de buurt", nl(r.N), "auto's", tag=tag("buurten"),
          reken=[f"prognose {scenario}, {jaar}: {nl(r.N)} EV's"],
@@ -401,6 +406,7 @@ def kaart4(r: k4_laden_auto.Resultaat, p, tag, scenario: str, jaar: int) -> None
 def kaart7(r: k7_zon.Resultaat, p, tag) -> None:
     k = kleur(7)
     _kop(7)
+    samenvatting(piek_kw(r.P, laagste=True), f"<b>{nl(r.N / p['zon_opbrengst'])} kWp</b>")
     formule("Profiel = (huidige + extra opwek, op woningen en niet-woningen) × deel van de jaaropwek op deze dag × "
              "verloop over de dag (negatief: opwek)",
              "P[t] = 4 × N × E × v[t], Σ v = −1")
@@ -456,6 +462,7 @@ def _type_a(nr_kleur: int, r, zin: str, symbolen: str, n_titel: str, n_eenheid: 
 
 def kaart2(r: k2_koken.Resultaat, tag) -> None:
     _kop(2)
+    samenvatting(piek_kw(r.P), f"<b>{nl(r.N)}</b> extra huishoudens met elektrisch koken")
     _type_a(2, r, "Profiel = extra elektrisch kokende huishoudens × kookenergie per huishouden × verloop over de dag",
             "P[t] = 4 × N × E × v[t]",
             "Extra huishoudens met elektrisch koken", "huishoudens",
@@ -483,6 +490,7 @@ def kaart5(r: k5_logistiek.Resultaat, p, tag, totaal: dict, jaar: int) -> None:
     kl = r.klassen
     kleuren = KLEUR[:len(kl)]
     _kop(5)
+    samenvatting(piek_kw(r.P), *(f"<b>{nl(k.N)}</b> extra {n.lower()}{'s' if n.endswith('truck') else 'sen'}" for n, k in kl.items()))
     formule("Profiel = per voertuigtype: aantal elektrische voertuigen × laadenergie per voertuig × verloop over de dag",
              "P[t] = Σ 4 × N × E × v[t]")
     stap(1, "Extra elektrische voertuigen", nl(sum(k.N for k in kl.values())), "voertuigen", tag=tag("buurten"),
@@ -516,6 +524,7 @@ def kaart6(r: k6_mkb.Resultaat, p, tag) -> None:
     df = r.sectoren
     verbruik = df[df["teken"] > 0]
     _kop(6)
+    samenvatting(piek_kw(r.P_tot), f"<b>{nl(verbruik['e_jaar'].sum() / 1e3)} MWh/jaar</b>")
     formule("Profiel = per bedrijfstak: jaarverbruik in de buurt ÷ werkdagen, vlak over de dag (alleen verbruik; de zon "
              f"van bedrijven staat in tab {kn(7)})", "P[t] = Σ 4 × E_s × v_s[t], E_s = E_gemeente,s ÷ buurten ÷ werkdagen")
     stap(1, "Jaarverbruik per bedrijfstak in de buurt", nl(verbruik["e_jaar"].sum() / 1e3), "MWh/jaar",
@@ -524,7 +533,7 @@ def kaart6(r: k6_mkb.Resultaat, p, tag) -> None:
                 for r in verbruik.itertuples()],
          uitleg="Verbruik per bedrijfstak voor de hele gemeente, voorlopig gelijk verdeeld over de buurten (elke buurt "
                 "evenveel). Groei is een invoer in MWh per jaar voor de gemeente en wordt op dezelfde manier verdeeld.",
-         bron="Klimaatmonitor (elektriciteitsverbruik per bedrijfstak, gemeente) · CBS wijk- en buurtkaart 2025 "
+         bron="Dashboard energieverbruik Oegstgeest 2024: diensten 79 TJ = 21,9 GWh, industrie 14 miljoen kWh; gelijk aan CBS StatLine 82538NED, 2024 (diensten = SBI G tot en met S, industrie = A, C, E en F) · CBS wijk- en buurtkaart 2025 "
               "(15 buurten) · groei: invoer zijbalk")
     stap(2, "Verbruik op deze dag", nl(verbruik["E"].sum()), "kWh",
          tag=tag("bedrijfstakken", "werkdagen_jaar"),
@@ -550,6 +559,7 @@ def stapeling(r: stapeling_model.Resultaat, kleuren: list[str], splits: dict | N
     i = r.i_piek
     _kop(9, extra="Deze tab is slechts een optelsom van de profielen van de losse onderdelen."
                   + (f"<br><b>{noot}</b>" if noot else ""))
+    samenvatting(piek_kw(r.P_tot))
     formule("Profiel van de buurt = de profielen van alle tabs opgeteld",
              "P_buurt[t] = Σ P[t]")
     j = r.i_piek95
@@ -601,6 +611,8 @@ def stapeling(r: stapeling_model.Resultaat, kleuren: list[str], splits: dict | N
 def kaart8(r: k8_batterij.Resultaat, p, tag) -> None:
     k = kleur(8)
     _kop(8)
+    samenvatting(piek_kw(r.P, "Max laden"), piek_kw(r.P, "max ontladen", laagste=True),
+                 f"<b>{nl(r.batterijen)}</b> batterijen")
     formule("Profiel = totale batterijcapaciteit × laad- en ontlaadvermogen per kWh batterij; positief is laden",
              "P[t] = N × v[t], v in kW per kWh")
     stap(1, "Totale batterijcapaciteit in de buurt", nl(r.N), "kWh",
