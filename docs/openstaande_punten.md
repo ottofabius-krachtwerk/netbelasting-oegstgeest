@@ -25,7 +25,7 @@ Per tab, in de nummering van de app.
 - 95 %-grens met aanpak A (opslag per profiel × aandeel) ligt bij een mix van profielen iets te hoog; aanpak B (onafhankelijk optellen) is een mogelijke verfijning.
 
 ## 5 Laden logistiek
-- Laadprofielen per voertuigtype uit een bron halen (nu schetsprofielen).
+- Laadprofielen uit ElaadNL-simulaties (data/maak_logistiek.py). Truck ongestuurd komt van een verzorgingsplaats, niet van een depot.
 - Aantallen e-bestelbussen: ElaadNL naast de laadvisie leggen; locatie van de trucks (De Boeg) nagaan.
 
 ## 6 MKB en grootverbruik

@@ -25,6 +25,11 @@ def _piek_per_eenheid(E, v) -> float:
     return 4 * E * float(np.max(np.abs(v)))
 
 
+def _nw(r) -> np.ndarray:
+    """Profiel van de niet-woningen in tab 3 (nul als er geen is)."""
+    return r.P_nw if r.P_nw is not None else np.zeros_like(r.P)
+
+
 def _pct(v) -> np.ndarray:
     """Verloop over de dag als percentage van de dagenergie per kwartier."""
     return np.asarray(v) * 100
@@ -125,11 +130,9 @@ def kaart1(r: k1_basis.Resultaat, p, tag) -> None:
                 "weinig dat deze fractie ook voor de buurt geldt.",
          bron="NEDU standaardprofielen elektriciteit 2025 (E1A_AZI_A, 18-02-2025)")
     p_en_checks(r.P / max(r.N, 1), k, r.checks, naam=f"Bruto verbruik per woning over de dag (zonder zon; de opwek staat in tab {kn(7)})",
-                eenheid="kW per woning", dec=2,
+                eenheid="kW per woning",
                 reken=[f"{nl(r.e_jaar)} kWh × {nl(r.d * 100, 3)} % = {nl(r.E, 2)} kWh per woning op deze dag",
                        f"{nl(r.N)} woningen × {nl(r.E, 2)} kWh = {nl(r.e_dag)} kWh",
-                       f"hoogste kwartier {_hoogste(r.v)}: {nl(r.v.max() * 100, 2)} % van de dag → "
-                       f"4 × {nl(r.e_dag)} kWh × {nl(r.v.max() * 100, 2)} % = {nl(r.P.max())} kW",
                        "groei van het huishoudelijk verbruik: het hele profiel schaalt mee (zelfde verloop)"])
     _vast(1)
 
@@ -156,7 +159,7 @@ def kaart3(r: k3_warmtepomp.Resultaat, varianten: dict, p, tag, p_isolatie: floa
                  f"<b>{nl(r.N_nieuw)}</b> nieuwbouwwoningen",
                  f"<b>{nl(r.nw_gebouwen)}</b> gebouwen niet-woningen")
     cop = "–" if np.isnan(r.cop) else nl(r.cop, 1)
-    stap(1, "Extra woningen op de warmteoplossing", nl(r.N), "woningen", extra=[("warmteoplossing", r.oplossing)],
+    stap(1, "Woningen die overgaan naar de warmteoplossing", nl(r.N), "woningen", extra=[("warmteoplossing", r.oplossing)],
          tag=tag("buurten"),
          reken=["geen: 0 woningen"] if r.oplossing == "geen" else
                [f"{nl(r.woningen)} woningen × (100 % − {nl(r.wp_aandeel_huidig)} % met nu al een warmtepomp)"
@@ -175,8 +178,11 @@ def kaart3(r: k3_warmtepomp.Resultaat, varianten: dict, p, tag, p_isolatie: floa
          extra=[("omrekening", f"× {nl(p['calorische_waarde'] * p['ketelrendement'], 2)} kWh warmte per m³ gas")],
          tag=tag(*q_par),
          uitleg="Gasverbruik per woning min een vast gemiddelde voor tapwater en koken, omgerekend naar nuttige warmte "
-                "(calorische waarde × ketelrendement).",
-         bron="Klimaatmonitor (gasverbruik per woning) · 100 m³ tapwater en koken: projectaanname · calorische waarde: CBS (onderwaarde, 31,65 MJ per m³)")
+                "(calorische waarde × ketelrendement). Het gasverbruik per woning is een gewogen gemiddelde voor de "
+                "buurt: per woningtype het gemiddelde gasverbruik in de gemeente × het aantal woningen van dat type in "
+                "de buurt, opgeteld en gedeeld door alle woningen.",
+         bron="Bewerkte data per buurt 1-1-2025 (Klimaatmonitor: gemiddeld gasverbruik per woningtype in de gemeente, "
+              "gewogen met de woningen per type in de buurt) · 100 m³ tapwater en koken: projectaanname · calorische waarde: CBS (onderwaarde, 31,65 MJ per m³)")
     stap(3, "Warmtevraag per woning op deze dag", nl(r.q_ref, 1), "kWh warmte",
          tag=tag(*q_par, "t_ref", "t_stookgrens", "gd_jaar"),
          reken=[f"graaddagen: {nl(p['t_stookgrens'])} °C stookgrens − ({nl(p['t_ref'])} °C) = {nl(r.gd_ref, 1)}",
@@ -316,8 +322,8 @@ def kaart3(r: k3_warmtepomp.Resultaat, varianten: dict, p, tag, p_isolatie: floa
          bron="Bewerkte data per buurt 1-1-2025: gas niet-woningen per buurt (32 TJ publiek en 51 TJ commercieel, opdrachtgever 2025, verdeeld naar m² BVO per gebouwtype) · aantal gebouwen: bebouwingsbestand gemeente · aandeel ruimteverwarming: aanname · KNMI station 215 (graaddagen) · COP, netverlies en pompvermogen: zoals stap 5")
     stap(8, "Warmteoplossingen naast elkaar: vermogen per woning", None, kern=True,
          fig=staven_gestapeld(vergelijk, onderdelen, [k, KLEUR[0], MUTED], "kW per woning"),
-         extra=[(o, f"{nl(_piek_per_eenheid(v.E, v.v), 2)} kW per woning ({nl(v.P.max())} kW in de buurt)")
-                for o, v in vergelijk.items()],
+         extra=[(o, f"{nl(_piek_per_eenheid(v.E, v.v), 2)} kW per woning; in de buurt {nl((v.P - _nw(v)).max())} kW "
+                    f"woningen en {nl(_nw(v).max())} kW niet-woningen") for o, v in vergelijk.items()],
          tag=tag("t_ref", *q_par, "cop_ae", "cop_zlt_a", "cop_zlt_b", "eta_bron",
                  "cop_bron_max", "cop_mt_wp", "pomp_w_woning", "netverlies_mt_gj", "netverlies_zlt_gj"),
          uitleg="Dezelfde bestaande woning bij elke warmteoplossing, opgebouwd uit de onderdelen. Alle verlopen zijn vlak, dus "
@@ -328,7 +334,7 @@ def kaart3(r: k3_warmtepomp.Resultaat, varianten: dict, p, tag, p_isolatie: floa
     per_woning = {"bestaande woning": r.P_bestaand / r.N if r.N > 0 else r.P_bestaand}
     if r.N_nieuw > 0:
         per_woning["nieuwbouwwoning"] = 4 * r.E_nieuw * r.v
-    p_en_checks(per_woning["bestaande woning"], k, r.checks, naam="Profiel per woning", eenheid="kW per woning", dec=2,
+    p_en_checks(per_woning["bestaande woning"], k, r.checks, naam="Profiel per woning", eenheid="kW per woning",
                 fig=lijn(per_woning, [k, KLEUR[0]], "kW per woning", H_GROOT, fmt=",.2f", vlak=len(per_woning) == 1))
     _vast(3)
 
@@ -339,7 +345,7 @@ def kaart4(r: k4_laden_auto.Resultaat, p, tag, scenario: str, jaar: int) -> None
     samenvatting(piek_kw(r.P), f"<b>{nl(r.N)}</b> elektrische auto's")
     formule("Profiel = aantal elektrische auto's × laadenergie per auto op deze dag × laadverloop over de dag; het verloop mengt vier "
              "profielen (thuis of publiek, standaard of slim). 95 %-grens is bepaald op basis "
-             "van het totale aantal in de buurt",
+             "van het totale aantal laadpunten in de buurt (laadenergie ÷ energie per laadpunt)",
              "P[t] = 4 × N × E × v[t], v = Σ w × v_profiel; P95[t] = P[t] + Σ w × opslag_profiel[t]")
     stap(1, "Elektrische auto's in de buurt", nl(r.N), "auto's", tag=tag("buurten"),
          reken=[f"prognose {scenario}, {jaar}: {nl(r.N)} EV's"],
@@ -380,8 +386,7 @@ def kaart4(r: k4_laden_auto.Resultaat, p, tag, scenario: str, jaar: int) -> None
                 f"slim: {nl(e_tot * r.gewichten['publiek slim'])} kWh ÷ {nl(r.e_punt['publiek slim'], 1)} kWh per "
                 f"laadpunt = {nl(r.laadpunten['publiek slim'], 1)}"],
          uitleg="Hoeveel publieke laadpunten de publieke laadenergie vraagt, als elk laadpunt laadt zoals een "
-                "gemiddeld ElaadNL-laadpunt op een werkdag. Een publiek laadpunt bedient meerdere auto's; thuis is "
-                "het één laadpunt per auto.",
+                "gemiddeld ElaadNL-laadpunt op een werkdag. Een publiek laadpunt bedient meerdere auto's.",
          bron="ElaadNL gegenereerde laadpuntprofielen 2025 (energie per laadpunt per werkdag)")
     i, j = int(np.argmax(r.P)), int(np.argmax(r.P95))
     stap(5, "Gelijktijdigheid: 95 %-grens", nl(r.P95[j]), "kW", tag=tag(*[f"{c}_sd" for c in k4_laden_auto.KOLOM.values()]),
@@ -434,7 +439,7 @@ def kaart7(r: k7_zon.Resultaat, p, tag) -> None:
          reken=[*(f"{n}: {nl(e / 1e3)} MWh × {nl(r.E * 100, 3)} % = {nl(e * r.E)} kWh" for n, e in r.delen.items()),
                 f"totaal: {nl(r.N / 1e3)} MWh × {nl(r.E * 100, 3)} % = {nl(r.N * r.E)} kWh",
                 *([f"meeste opwek {TIJD[i_zon]}: {nl(-r.P[i_zon])} kW"] if r.P[i_zon] < 0 else [])],
-         uitleg="Het verloop volgt de gemeten instraling per kwartier; negatief omdat het opwek is. Alle panelen "
+         uitleg="Het verloop volgt de gemeten instraling per uur (de vier kwartieren van een uur krijgen dezelfde waarde); negatief omdat het opwek is. Alle panelen "
                 "volgen hetzelfde verloop (aanname: geen verschil in ligging).",
          bron="KNMI station 215 (instraling per uur, 18-02-2025)")
     p_en_checks(r.P, k, r.checks)
@@ -447,7 +452,8 @@ def _type_a(nr_kleur: int, r, zin: str, symbolen: str, n_titel: str, n_eenheid: 
     """Eenvoudig profiel met dagwaarde: aantal, energie per stuk, verloop, profiel en checks."""
     k = kleur(nr_kleur)
     formule(zin, symbolen)
-    stap(1, n_titel, nl(r.N), n_eenheid, extra=[(basis_label.lower(), nl(basis_n))], tag=tag(*n_tag),
+    stap(1, n_titel, nl(r.N), n_eenheid, tag=tag(*n_tag),
+         reken=[f"{nl(basis_n)} {basis_label.lower()} × {nl(r.N / basis_n * 100 if basis_n else 0)} % = {nl(r.N)} {n_eenheid}"],
          uitleg=n_uitleg, bron=bronnen[0])
     stap(2, e_titel, nl(r.E, 2), e_eenheid, extra=[("× 365", f"{nl(r.E * 365)} kWh per jaar")],
          tag=tag(e_par), uitleg=e_uitleg, bron=bronnen[1])
@@ -456,8 +462,7 @@ def _type_a(nr_kleur: int, r, zin: str, symbolen: str, n_titel: str, n_eenheid: 
          extra=[("piek", f"{nl(_piek_per_eenheid(r.E, r.v), 2)} kW per {n_eenheid.split()[0].rstrip('s')}")],
          tag=tag(v_naam), uitleg=v_uitleg, bron=bronnen[2])
     eenheid = n_eenheid.split()[0].rstrip("s")  # bijv. huishouden
-    p_en_checks(4 * r.E * np.asarray(r.v), k, r.checks, naam=f"Profiel per {eenheid}", eenheid=f"kW per {eenheid}",
-                dec=2)
+    p_en_checks(4 * r.E * np.asarray(r.v), k, r.checks, naam=f"Profiel per {eenheid}", eenheid=f"kW per {eenheid}")
 
 
 def kaart2(r: k2_koken.Resultaat, tag) -> None:
@@ -470,15 +475,14 @@ def kaart2(r: k2_koken.Resultaat, tag) -> None:
             f"koken zit al in tab {kn(1)}.",
             "Kookenergie per huishouden op deze dag", "kWh per huishouden",
             "200 kWh per jaar voor elektrisch koken ÷ 365. Koken verschilt nauwelijks per seizoen, dus het "
-            "jaargemiddelde geldt ook voor een winterwerkdag. Omgerekend uit het gasverbruik voor koken, met de hogere "
-            "efficiëntie van elektrisch koken.",
+            "jaargemiddelde geldt ook voor een winterwerkdag.",
             "Kookprofiel van een groep huishoudens op een winterwerkdag; de gelijktijdigheid zit in het verloop. Hoe we "
             "eraan komen: de RAMP-kookprofielen voor Nederland (gesimuleerd met Nederlandse maaltijdtijden), "
             "gemiddeld over de werkdagen van december tot en met februari, omgezet van UTC naar wintertijd. RAMP "
             "neemt Italiaans kookgedrag over met elke dag een warme lunch; die middagpiek hebben we verlaagd tot "
             "12,5 % van de dag (aanname).",
             "Huishoudens", r.huishoudens, "koken_e_dag", "koken", ("buurten", "koken_penetratie_groei"), tag,
-            ("Klimaatmonitor (huishoudens per buurt) · extra aandeel: invoer zijbalk",
+            ("woningen per buurt (aantal huishoudens = aantal woningen) · extra aandeel: invoer zijbalk",
              "ECN-notitie ECN-N--14-024 (ECN voor RVO, 2014): 211 kWh per jaar · Milieu Centraal: inductie 175 kWh per "
              "jaar · afgerond 200 kWh per jaar",
              "RAMP-kookprofielen NL (Lombardi en Pickering, TU Delft/ETH, Zenodo 6579421, 2022) · middagpiek: aanname"))
@@ -500,20 +504,25 @@ def kaart5(r: k5_logistiek.Resultaat, p, tag, totaal: dict, jaar: int) -> None:
                 f"nu al bij bedrijven laadt, zit in het verbruik van tab {kn(6)}.",
          bron="ElaadNL Outlook scenariotool: elektrische bestelauto's en trucks per scenario en jaar")
     stap(2, "Laadenergie per voertuig per dag", None, tag=tag("log_e_dag_bestel", "log_e_dag_truck"),
-         reken=[f"{n}: {nl(k.N)} voertuigen × {nl(k.E)} kWh = {nl(k.N * k.E)} kWh" for n, k in kl.items()],
+         reken=[f"{n}: {nl(k.N, 1)} voertuigen × {nl(k.E, 1)} kWh = {nl(k.N * k.E)} kWh" for n, k in kl.items()],
          uitleg="Gemiddelde laadenergie per voertuigtype op een werkdag: jaarkilometrage × verbruik per km ÷ 261 "
-                "werkdagen. Alle laadenergie telt in de buurt, ook het kleine deel dat onderweg wordt geladen.",
+                "werkdagen. We wijzen alle laadenergie van deze voertuigen toe aan de buurt, ook wat ze in werkelijkheid "
+                "onderweg of bij een verzorgingsplaats laden.",
          bron="ElaadNL Outlook Logistiek 2025Q1, bijlage: bestelbus 20.275 km × 0,3 kWh/km, truck 68.698 km × "
               "1,1 kWh/km, ÷ 261 werkdagen")
     stap(3, "Laadprofiel per type", None,
          tag=tag("logistiek_bestel", "logistiek_truck", "logistiek_bestel_slim", "logistiek_truck_slim",
-                 "slim_log_bestel", "slim_log_truck"),
-         reken=[f"{n}: {nl(k.slim * 100)} % slim (22:00 tot 06:00, vlak), {nl((1 - k.slim) * 100)} % ongestuurd; "
+                 "slim_log"),
+         reken=[f"{n}: {nl(k.slim * 100)} % slim, {nl((1 - k.slim) * 100)} % ongestuurd; "
                 f"piek {nl(_piek_per_eenheid(k.E, k.v), 2)} kW per voertuig" for n, k in kl.items()],
-         uitleg="Verloop van de laadenergie over de dag. Ongestuurd laden volgt een schetsprofiel: bestelbussen laden "
-                "vooral aan het eind van de werkdag (piek rond 21:00), trucks 's avonds en 's nachts met bijladen "
-                "overdag. Slim laden is vlak van 22:00 tot 06:00. Het aandeel slim laden stel je in de zijbalk in.",
-         bron="aanname (schetsprofielen) · later: laadprofiel logistiek uit een bron (te bevestigen)")
+         uitleg="Verloop van de laadenergie over de dag, gesimuleerd met ElaadNL en gladgemaakt over een uur. "
+                "Bestelbussen laden op het werk, vooral in de ochtend (piek rond 09:30); slim laden is hier gelijk aan "
+                "ongestuurd, omdat dat al buiten de avondpiek valt. Voor trucks volgt ongestuurd laden het "
+                "laadpatroon van een verzorgingsplaats (vooral overdag) en slim laden dat van een depot ('s avonds en "
+                "'s nachts, piek rond 22:30); de energie telt in beide gevallen in de buurt. Het aandeel slim laden "
+                "stel je in de zijbalk in, voor bestelbussen en trucks samen.",
+         bron="ElaadNL Charging Profile Generator (simulatie 2025, 100 laadpunten per profiel, gemiddelde over de "
+              "werkdagen): bestelbus op het werk; truck ongestuurd op een verzorgingsplaats, slim op het depot")
     # per voertuig (genormaliseerd): het laadprofiel is ook te zien als er (nog) geen extra voertuigen zijn
     p_en_checks(r.P, kleur(5), r.checks, naam="Laadprofiel per voertuig",
                 fig=lijn({n: 4 * k.E * k.v for n, k in kl.items()}, kleuren, "kW per voertuig", H_GROOT, fmt=",.1f"))

@@ -30,12 +30,12 @@ def meta(kaart: int) -> tuple[str, str]:
     t = kn
     return {
         2: ("huishoudens per buurt · extra aandeel elektrisch koken · kookenergie per huishouden · verloop koken",
-            "Klimaatmonitor (huishoudens) · kookenergie: ECN 2014 en Milieu Centraal · kookverloop: RAMP-kookprofielen NL "
+            "woningen per buurt (huishoudens = woningen) · kookenergie: ECN 2014 en Milieu Centraal · kookverloop: RAMP-kookprofielen NL "
             "(2022), middagpiek verlaagd (aanname)"),
         5: ("e-bestelbussen en e-trucks per buurt (prognose min 2025; alleen de toename) · laadenergie per voertuigtype · "
             "laadprofiel per voertuigtype",
             "ElaadNL Outlook scenariotool (aantal e-bestelbussen en e-trucks per scenario en jaar) · invoer zijbalk · "
-            "laadprofiel: schetsprofiel per voertuigtype (aanname) · laadenergie: ElaadNL Outlook Logistiek 2025Q1"),
+            "laadprofiel: ElaadNL Charging Profile Generator (simulatie 2025) · laadenergie: ElaadNL Outlook Logistiek 2025Q1"),
         4: ("prognose aantal EV's per buurt (scenario laag, middel of hoog; totaal) · aandeel publiek laden · aandeel slim laden thuis en "
             "publiek · laadenergie per auto · laadverloop en spreiding per laadpunt, thuis en publiek, standaard en slim",
             "ElaadNL Outlook scenariotool (aantal EV's per scenario en jaar) · laadenergie: ElaadNL Outlook Personenauto's 2024 · invoer zijbalk · ElaadNL gegenereerde "
@@ -67,7 +67,8 @@ def meta(kaart: int) -> tuple[str, str]:
             "standaardprofielen elektriciteit 2025 (E1A_AZI_A) · Zonnedakje (jaaropwek huidige zon bij woningen, alleen om netto naar bruto verbruik om te rekenen)"),
         8: (f"woningen · adoptiegraad · capaciteit en vermogen per batterij · rendement · batterijmodus · uit tab {t(1)}: "
             f"last per woning · uit tab {t(7)}: zon per kWp · day-ahead prijs",
-            "open (Essent batterijwaardering, literatuur, NL Flex) · day-ahead prijs: EPEX NL, gemiddelde 5 koudste "
+            "CBS (woningen) · bereik capaciteit: marktaanbod en consumentensites (Selectra, Werkspot) · NL Flex · "
+            "day-ahead prijs: EPEX NL, gemiddelde 5 koudste "
             "werkdagen winter 2025/26 (Energy Quantified)"),
         9: (f"profielen uit alle tabs (1 tot en met 8); verbruik min de opwek uit tab {t(7)} geeft het netto profiel",
             ""),  # geen eigen bronnen; de tab toont daarom een losse zin (zie ui/tabs.py, stapeling)

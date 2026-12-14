@@ -86,17 +86,12 @@ def rekenregels(reken: list[str] | None) -> str:
 
 
 def p_en_checks(P, kleur: str, checks: list[Check], naam: str = "Profiel over de dag", fig=None,
-                reken: list[str] | None = None, eenheid: str = "kW", dec: int = 0) -> None:
+                reken: list[str] | None = None, eenheid: str = "kW") -> None:
     """Profiel over de dag en (als SHOW_CHECKS aan staat) de checks, bovenaan de tab."""
     with _vak("profiel"):
         links, rechts = st.columns([1.7, 1]) if SHOW_CHECKS else (st.container(), None)
-        i_max, i_min = int(np.argmax(P)), int(np.argmin(P))
         with links, st.container(border=True):
-            kern = (f"constant <b>{nl(P[0], dec)} {eenheid}</b>" if np.ptp(P) < 1e-9 else
-                    f"max <b>{nl(P[i_max], dec)} {eenheid}</b> om {TIJD[i_max]} · min <b>{nl(P[i_min], dec)} {eenheid}</b> "
-                    f"om {TIJD[i_min]}")
-            st.markdown(f"**{naam}** <span style='color:#52514e;font-size:.85rem;margin-left:.5rem'>{kern}</span>",
-                        unsafe_allow_html=True)
+            st.markdown(f"**{naam}**")
             toon(fig if fig is not None else lijn({"profiel": P}, [kleur], eenheid, H_GROOT, fmt=",.1f", vlak=True))
             if reken:
                 st.markdown(rekenregels(reken), unsafe_allow_html=True)

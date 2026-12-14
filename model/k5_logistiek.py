@@ -1,6 +1,7 @@
-"""Kaart 5: Laden logistiek, alleen de extra voertuigen. Per type N = aantal (invoer), E = laadenergie per dag.
+"""Kaart 5: Laden logistiek, alleen de extra voertuigen. Per type N = aantal, E = laadenergie per dag.
 
-Verloop voorlopig vlak over de dag (aanname); de laadprofielen per type in profielen.csv zijn voor later.
+Verloop per type: mix van ongestuurd en slim laden met één aandeel slim voor alle types. De laadprofielen in
+profielen.csv komen uit ElaadNL-simulaties (data/maak_logistiek.py).
 """
 from dataclasses import dataclass
 
@@ -9,8 +10,8 @@ import numpy as np
 from model.common import Check, checks_standaard, p_kw, vorm
 
 # voertuigtype -> (aantal per buurt, laadenergie per dag, laadprofiel ongestuurd, laadprofiel slim, aandeel slim)
-TYPES = {"E-bestelbus": ("log_bestel_extra", "log_e_dag_bestel", "logistiek_bestel", "logistiek_bestel_slim", "slim_log_bestel"),
-         "E-truck": ("log_truck_extra", "log_e_dag_truck", "logistiek_truck", "logistiek_truck_slim", "slim_log_truck")}
+TYPES = {"E-bestelbus": ("log_bestel_extra", "log_e_dag_bestel", "logistiek_bestel", "logistiek_bestel_slim", "slim_log"),
+         "E-truck": ("log_truck_extra", "log_e_dag_truck", "logistiek_truck", "logistiek_truck_slim", "slim_log")}
 
 
 @dataclass
