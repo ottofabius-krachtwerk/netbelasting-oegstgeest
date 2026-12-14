@@ -1,5 +1,4 @@
 """Netbelasting Oegstgeest: rekenkaarten per buurt op de referentiedag."""
-import pandas as pd
 import streamlit as st
 
 from model import k1_basis, k2_koken, k3_warmtepomp, k4_laden_auto, k5_logistiek, k6_mkb, k7_zon, k8_batterij, stapeling
@@ -179,8 +178,7 @@ dag, prof = data.dag, data.profielen
 tabs.VASTE_WAARDEN = data.parameters
 r1 = k1_basis.bereken(b, p, prof)
 
-datum = pd.Timestamp(dag["datum"].iloc[0])
-kop = f"#### Netbelasting · {b['buurt_naam']} · {['ma', 'di', 'wo', 'do', 'vr', 'za', 'zo'][datum.weekday()]} {datum:%d-%m-%Y}"
+kop = f"#### Netbelasting · {b['buurt_naam']}"
 st.markdown(kop)
 
 # Tabkeuze met rerun: de zijbalk opent de groep van de gekozen tab, en alleen die tab wordt opgebouwd
