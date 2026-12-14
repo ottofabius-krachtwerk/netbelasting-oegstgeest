@@ -54,7 +54,7 @@ ALGEMEEN = {
     "slim_log": Veld(5, "Aandeel slim laden logistiek", "% van de laadenergie, voor bestelbussen en trucks", 10, 0, 100, 5,
                      "Geldt voor bestelbussen en trucks. Bij bestelbussen is slim laden gelijk aan ongestuurd (laden op het "
                      "werk valt al buiten de avondpiek). Standaard per zichtjaar 10, 30 en 50 %: voorlopige aanname"),
-    "bat_adoptie": Veld(8, "Woningen met thuisbatterij", "% van alle woningen in de buurt", 10, 0, 100, 1),
+    "bat_adoptie": Veld(8, "Woningen met thuisbatterij", "% van alle woningen in de buurt", 0, 0, 100, 1),
 }
 
 PER_BUURT = {
@@ -96,7 +96,7 @@ STANDAARD_PER_JAAR = {
     # aanname, nog te onderbouwen; één aandeel voor bestelbussen en trucks.
     "slim_log": {2025: 10, 2035: 30, 2050: 50},
     "groei_niet_huish": {2025: 0, 2035: 3600, 2050: 7200},  # MWh per jaar; ruim 10 en 20 % van 36 GWh
-    "bat_adoptie": {2025: 10, 2035: 20, 2050: 35},
+    "bat_adoptie": {2025: 0, 2035: 0, 2050: 0},  # standaard uit: aansturing op day-ahead nog niet goed
     "isolatie_reductie": {2025: 0, 2035: 10, 2050: 20},
     "zon_benutting_woningen_pct": {2025: 0, 2035: 20, 2050: 40},
     "zon_benutting_overig_pct": {2025: 0, 2035: 20, 2050: 40},
