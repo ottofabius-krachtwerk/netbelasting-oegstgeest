@@ -122,13 +122,13 @@ with st.sidebar:
                 b[f"log_{t}_totaal"] = float(b[f"{t}_{keuzes['log_scenario']}_{jaar}"])  # alleen voor de kerncijfers
                 b[f"log_{t}_extra"] = max(0.0, float(b[f"{t}_{keuzes['log_scenario']}_{jaar}"]) - float(b[f"{t}_{keuzes['log_scenario']}_2025"]))
         elif kaart == 8:
-            keuzes["bat_modus"] = st.radio("Batterijmodus", k8_batterij.MODI, key=f"batmodus")
+            keuzes["bat_modus"] = st.radio("Batterijmodus", k8_batterij.MODI, index=1, key="batmodus")
             keuzes["bat_kwh"] = st.radio("Capaciteit per thuisbatterij", k8_batterij.GROOTTES, index=1, horizontal=True,
                                          format_func=lambda x: f"{x:.0f} kWh", key=f"batkwh")
 
     def _relevant(naam: str) -> bool:
         """Invoer van de warmtepomptab alleen tonen als die bij de gekozen warmteoplossing hoort."""
-        if naam == "cop_ae":  # ook bij "geen" (de vergelijking toont all-electric) en voor de warmtepompen in nieuwbouw
+        if naam == "cop_ae":  # ook bij "geen" (tab 3 toont dan de COP van all-electric) en voor de warmtepompen in nieuwbouw
             return b["warmteoplossing"] in ("geen", "all-electric") or b["extra_nieuwbouw"] > 0
         if naam == "cop_mt_wp":
             return b["warmteoplossing"] == "MT" and keuzes["mt_opwek"] in k3_warmtepomp.MT_COP
@@ -158,7 +158,7 @@ with st.sidebar:
                 start = p[naam] if naam in invoer.UIT_DATA else None  # standaard uit parameters.csv
                 if _relevant(naam):
                     p[naam] = _veld(naam, v, standaard=start)
-                else:  # verborgen: de bewaarde waarde (telt mee in de vergelijking), anders de standaard
+                else:  # verborgen: de bewaarde waarde, anders de standaard
                     p[naam] = bewaard.get(_sleutel(naam, False), invoer.standaard(naam, v, jaar) if start is None else start)
 
     for k in WONINGTYPEN.values():  # extra woningen (of sloop) per type: alle tabs rekenen met het totaal
@@ -187,8 +187,6 @@ warmte_telt = jaar >= invoer.JAAR_WARMTEOPLOSSING
 t = dict(zip(TABLABEL, st.tabs(list(TABLABEL.values()), key="tabkeuze", on_change="rerun")))
 r3 = k3_warmtepomp.bereken(b, p, dag, prof, pomp_invoer=keuzes["pomp_invoer"], mt_opwek=keuzes["mt_opwek"],
                             zlt_bron=keuzes["zlt_bron"])
-varianten = {o: k3_warmtepomp.bereken(b, p, dag, prof, o, keuzes["pomp_invoer"], keuzes["mt_opwek"], keuzes["zlt_bron"])
-             for o in WARMTEOPLOSSINGEN}
 r4 = k4_laden_auto.bereken(b, p, prof)
 r7 = k7_zon.bereken(b, p, dag)
 r2 = k2_koken.bereken(b, p, prof)
@@ -197,7 +195,7 @@ r6 = k6_mkb.bereken(p, dag, data.bedrijfstakken)
 
 if t[3].open:
     with t[3]:
-        tabs.kaart3(r3, varianten, p, _status, b["isolatie_reductie"], warmte_telt, jaar)
+        tabs.kaart3(r3, p, _status, b["isolatie_reductie"], warmte_telt, jaar)
 if t[4].open:
     with t[4]:
         tabs.kaart4(r4, p, _status, keuzes["ev_scenario"], jaar)

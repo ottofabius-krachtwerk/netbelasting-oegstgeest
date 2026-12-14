@@ -9,7 +9,7 @@ from model import k1_basis, k2_koken, k3_warmtepomp, k4_laden_auto, k5_logistiek
 from model import stapeling as stapeling_model
 from model.common import nl
 from model.data import WONINGTYPEN
-from ui.charts import H_GROOT, KLEUR, MUTED, TIJD, balans, gestapeld, lijn, staven, staven_gestapeld, waterval
+from ui.charts import H_GROOT, KLEUR, MUTED, TIJD, balans, gestapeld, lijn, staven, waterval
 from ui.invoer import JAAR_WARMTEOPLOSSING
 from ui.kaarten import kaartnaam, kleur, kn, meta
 from ui import stappen
@@ -23,11 +23,6 @@ VASTE_WAARDEN = None  # parameters-tabel; gezet door app.py
 def _piek_per_eenheid(E, v) -> float:
     """Vermogen per eenheid op het piekkwartier van deze kaart, in kW."""
     return 4 * E * float(np.max(np.abs(v)))
-
-
-def _nw(r) -> np.ndarray:
-    """Profiel van de niet-woningen in tab 3 (nul als er geen is)."""
-    return r.P_nw if r.P_nw is not None else np.zeros_like(r.P)
 
 
 def _pct(v) -> np.ndarray:
@@ -137,7 +132,7 @@ def kaart1(r: k1_basis.Resultaat, p, tag) -> None:
     _vast(1)
 
 
-def kaart3(r: k3_warmtepomp.Resultaat, varianten: dict, p, tag, p_isolatie: float, telt: bool = True,
+def kaart3(r: k3_warmtepomp.Resultaat, p, tag, p_isolatie: float, telt: bool = True,
            jaar: int | None = None) -> None:
     k = kleur(3)
     q_par = ("buurten", "gas_tapwater_koken_m3", "calorische_waarde", "ketelrendement")
@@ -268,11 +263,6 @@ def kaart3(r: k3_warmtepomp.Resultaat, varianten: dict, p, tag, p_isolatie: floa
                       "netverlies: PBL Startanalyse 2025",
                "MT": "stap 3 · warmteproductie en aandeel gas: invoer zijbalk · systeem-COP: aanname · "
                      "pompvermogen: simulatiesheet gemeente Oegstgeest · netverlies: PBL Startanalyse 2025"}[r.oplossing])
-    vergelijk = {o: v for o, v in varianten.items() if o != "geen"}  # "geen": geen extra woningen
-    onderdelen = {  # vlak verloop, dus vermogen = energie per dag ÷ 24 uur
-        "warmtepomp, booster of collectieve warmtepomp": [v.e_warmtepomp / 24 for v in vergelijk.values()],
-        "bronwarmtepomp (ZLT)": [v.e_bron / 24 for v in vergelijk.values()],
-        "pompen warmtenet": [v.e_pomp / 24 for v in vergelijk.values()]}
     stap(6, "Nieuwbouwwoningen met eigen warmtepomp", nl(r.N_nieuw), "woningen", tag=tag("q_nieuwbouw", "cop_ae", "gd_jaar"),
          extra=[("stroom per woning", f"{nl(r.E_nieuw, 1)} kWh op deze dag"),
                 ("vermogen per woning", f"{nl(r.E_nieuw / 24, 2)} kW, vlak")],
@@ -320,16 +310,6 @@ def kaart3(r: k3_warmtepomp.Resultaat, varianten: dict, p, tag, p_isolatie: floa
                 "beschouwing. Geen isolatiereductie. Bij een warmtenet tellen netverlies en pompvermogen per gebouw, "
                 "zoals per woning. Vlak verloop, zoals bij de woningen.",
          bron="Bewerkte data per buurt 1-1-2025: gas niet-woningen per buurt (32 TJ publiek en 51 TJ commercieel, opdrachtgever 2025, verdeeld naar m² BVO per gebouwtype) · aantal gebouwen: bebouwingsbestand gemeente · aandeel ruimteverwarming: aanname · KNMI station 215 (graaddagen) · COP, netverlies en pompvermogen: zoals stap 5")
-    stap(8, "Warmteoplossingen naast elkaar: vermogen per woning", None, kern=True,
-         fig=staven_gestapeld(vergelijk, onderdelen, [k, KLEUR[0], MUTED], "kW per woning"),
-         extra=[(o, f"{nl(_piek_per_eenheid(v.E, v.v), 2)} kW per woning; in de buurt {nl((v.P - _nw(v)).max())} kW "
-                    f"woningen en {nl(_nw(v).max())} kW niet-woningen") for o, v in vergelijk.items()],
-         tag=tag("t_ref", *q_par, "cop_ae", "cop_zlt_a", "cop_zlt_b", "eta_bron",
-                 "cop_bron_max", "cop_mt_wp", "pomp_w_woning", "netverlies_mt_gj", "netverlies_zlt_gj"),
-         uitleg="Dezelfde bestaande woning bij elke warmteoplossing, opgebouwd uit de onderdelen. Alle verlopen zijn vlak, dus "
-                "het vermogen is de hele dag gelijk. ZLT en MT met de gekozen bron of warmteproductie; 'geen' staat er "
-                "niet bij (geen extra woningen).",
-         bron="stappen 1 tot en met 5, voor elke warmteoplossing")
     # per woning (genormaliseerd); zonder extra woningen ("geen") blijft het 0
     per_woning = {"bestaande woning": r.P_bestaand / r.N if r.N > 0 else r.P_bestaand}
     if r.N_nieuw > 0:
